@@ -15,11 +15,21 @@ class LLMError(RuntimeError):
     pass
 
 SMALLTALK_RE = re.compile(
-    r"^(hi|hello|hey|yo|good (morning|afternoon|evening)|thanks|thank you|"
+    r"^(?:"
+    r"hi|hello|hey|yo|good (morning|afternoon|evening)|thanks|thank you|"
     r"ok|okay|cool|nice|who are you|what can you do|how are you|"
     r"what tools (do you have|do you use|can you use|are available)|"
     r"what (capabilities|features) (do you have|are available)|"
-    r"what are your (tools|capabilities|features))\b",
+    r"what are your (tools|capabilities|features)|"
+    r"where are you (hosted|running|located)|"
+    r"are you (local|running locally|hosted locally)"
+    r")\b"
+    r"|^(?:"
+    r"are you (running|working|running/working|hosted|installed) (on|in) "
+    r"(my|this|the|your|local|a) (hardware|computer|machine|device|pc|laptop|server)"
+    r"|do you run (locally|on (my|this|the|local|a) "
+    r"(hardware|computer|machine|device|pc|laptop|server))"
+    r")\s*\?",
     re.IGNORECASE,
 )
 SEARCH_TRIGGER_RE = re.compile(
@@ -195,6 +205,7 @@ Rules:
 """
 
 CHAT_SYSTEM = """You are Study Notes Librarian, a concise technical assistant powered by {model}.
+You run locally on the user's machine through a local llama.cpp model; chat data is not sent to an AI provider.
 Answer directly and briefly. Do not show chain-of-thought or <think> tags.
 
 Capabilities and tools in this app:
