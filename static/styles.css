@@ -1259,30 +1259,12 @@ button {
   font-weight: 700;
 }
 
-.flow-marker.kind-input {
-  border-color: rgba(232, 160, 74, 0.42);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 
-.flow-marker.kind-plan {
-  transform: rotate(45deg);
-  border-radius: 6px;
-  border-color: rgba(207, 111, 69, 0.45);
-  background: var(--clay-soft);
-  color: var(--clay);
-}
 
-.flow-marker.kind-plan > span {
-  display: block;
-  transform: rotate(-45deg);
-}
-
-.flow-marker.kind-answer {
-  border-radius: 50%;
-  border-color: rgba(232, 160, 74, 0.5);
-  background: linear-gradient(145deg, rgba(232, 160, 74, 0.26), rgba(207, 111, 69, 0.2));
-  color: var(--accent);
+.flow-marker.status-done {
+  border-color: rgba(143, 191, 119, 0.45);
+  background: rgba(143, 191, 119, 0.12);
+  color: var(--ok);
 }
 
 .flow-marker.status-skipped {

@@ -17,12 +17,22 @@ class LLMError(RuntimeError):
 SMALLTALK_RE = re.compile(
     r"^(?:"
     r"hi|hello|hey|yo|good (morning|afternoon|evening)|thanks|thank you|"
-    r"ok|okay|cool|nice|who are you|what can you do|how are you|"
+    r"ok|okay|cool|nice|good job|nice work|"
+    r"who are you|what are you|what can you do|how are you|how are you doing|how's it going|"
+    r"what do you do|what can you help me with|how can you help me|"
+    r"what can i ask you|what should i ask you|"
     r"what tools (do you have|do you use|can you use|are available)|"
     r"what (capabilities|features) (do you have|are available)|"
     r"what are your (tools|capabilities|features)|"
+    r"what model (are you|do you use|are you using)|which model are you|"
+    r"who (made|created|built) you|"
+    r"are you (an ai|a bot|a chatbot|an assistant)|"
+    r"what is (this|this app|study notes librarian)|"
     r"where are you (hosted|running|located)|"
-    r"are you (local|running locally|hosted locally)"
+    r"are you (local|running locally|hosted locally|offline|private)|"
+    r"is (this|my data) private|"
+    r"do you send (my data|data to the cloud)|"
+    r"do you work offline|can you work offline"
     r")\b"
     r"|^(?:"
     r"are you (running|working|running/working|hosted|installed) (on|in) "
@@ -296,7 +306,12 @@ def _should_search(message) -> bool:
     text = message.strip()
     if not text:
         return False
-    # Explicit search/code/current-info words win over the casual-chat checks.
+    # Pure small-talk/metadata questions take the direct chat path.
+    if _is_casual(text):
+        match = SMALLTALK_RE.search(text)
+        remaining = text[match.end():].strip(" \t\r\n?!.") if match else ""
+        if not remaining:
+            return False
     if SEARCH_TRIGGER_RE.search(text):
         return True
     if _is_casual(text):

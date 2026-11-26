@@ -392,7 +392,7 @@ function setTraceLoading() {
           .map(
             (label, index) => `
           <div class="flow-item">
-            <div class="flow-marker kind-${kinds[index]}" style="opacity:${1 - index * 0.16}">
+            <div class="flow-marker kind-${kinds[index]}">
               <span>${index + 1}</span>
             </div>
             <div class="flow-content">
