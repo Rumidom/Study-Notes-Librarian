@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560" font-family="Arial, Helvetica, sans-serif">
+  <rect width="760" height="560" fill="#fdfdfd"/>
+  <text x="380" y="40" text-anchor="middle" font-size="23" font-weight="bold" fill="#222">74x02 Quad 2-Input NOR Gate — DIP-14 pinout</text>
+  <text x="380" y="66" text-anchor="middle" font-size="14" fill="#555">Note: outputs come first on this chip (pins 1, 4, 10, 13)</text>
+  <rect x="230" y="100" width="300" height="380" rx="36" fill="#2e2e2e" stroke="#111" stroke-width="3"/>
+  <circle cx="266" cy="136" r="11" fill="#fdfdfd"/>
+  <line x1="185" y1="140" x2="230" y2="140" stroke="#888" stroke-width="4"/>
+  <text x="172" y="145" text-anchor="end" font-size="16" font-weight="bold" fill="#333">1</text>
+  <text x="248" y="145" text-anchor="start" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">Y1</text>
+  <text x="292" y="145" text-anchor="start" font-size="11" fill="#bbb">(out)</text>
+  <line x1="185" y1="190" x2="230" y2="190" stroke="#888" stroke-width="4"/>
+  <text x="172" y="195" text-anchor="end" font-size="16" font-weight="bold" fill="#333">2</text>
+  <text x="248" y="195" text-anchor="start" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">A1</text>
+  <text x="292" y="195" text-anchor="start" font-size="11" fill="#bbb">(in)</text>
+  <line x1="185" y1="240" x2="230" y2="240" stroke="#888" stroke-width="4"/>
+  <text x="172" y="245" text-anchor="end" font-size="16" font-weight="bold" fill="#333">3</text>
+  <text x="248" y="245" text-anchor="start" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">B1</text>
+  <text x="292" y="245" text-anchor="start" font-size="11" fill="#bbb">(in)</text>
+  <line x1="185" y1="290" x2="230" y2="290" stroke="#888" stroke-width="4"/>
+  <text x="172" y="295" text-anchor="end" font-size="16" font-weight="bold" fill="#333">4</text>
+  <text x="248" y="295" text-anchor="start" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">Y2</text>
+  <text x="292" y="295" text-anchor="start" font-size="11" fill="#bbb">(out)</text>
+  <line x1="185" y1="340" x2="230" y2="340" stroke="#888" stroke-width="4"/>
+  <text x="172" y="345" text-anchor="end" font-size="16" font-weight="bold" fill="#333">5</text>
+  <text x="248" y="345" text-anchor="start" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">A2</text>
+  <text x="292" y="345" text-anchor="start" font-size="11" fill="#bbb">(in)</text>
+  <line x1="185" y1="390" x2="230" y2="390" stroke="#888" stroke-width="4"/>
+  <text x="172" y="395" text-anchor="end" font-size="16" font-weight="bold" fill="#333">6</text>
+  <text x="248" y="395" text-anchor="start" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">B2</text>
+  <text x="292" y="395" text-anchor="start" font-size="11" fill="#bbb">(in)</text>
+  <line x1="185" y1="440" x2="230" y2="440" stroke="#888" stroke-width="4"/>
+  <text x="172" y="445" text-anchor="end" font-size="16" font-weight="bold" fill="#333">7</text>
+  <text x="248" y="445" text-anchor="start" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">GND</text>
+  <line x1="530" y1="140" x2="575" y2="140" stroke="#888" stroke-width="4"/>
+  <text x="588" y="145" text-anchor="start" font-size="16" font-weight="bold" fill="#333">14</text>
+  <text x="512" y="145" text-anchor="end" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">VCC</text>
+  <line x1="530" y1="190" x2="575" y2="190" stroke="#888" stroke-width="4"/>
+  <text x="588" y="195" text-anchor="start" font-size="16" font-weight="bold" fill="#333">13</text>
+  <text x="512" y="195" text-anchor="end" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">Y4</text>
+  <text x="468" y="195" text-anchor="end" font-size="11" fill="#bbb">(out)</text>
+  <line x1="530" y1="240" x2="575" y2="240" stroke="#888" stroke-width="4"/>
+  <text x="588" y="245" text-anchor="start" font-size="16" font-weight="bold" fill="#333">12</text>
+  <text x="512" y="245" text-anchor="end" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">B4</text>
+  <text x="468" y="245" text-anchor="end" font-size="11" fill="#bbb">(in)</text>
+  <line x1="530" y1="290" x2="575" y2="290" stroke="#888" stroke-width="4"/>
+  <text x="588" y="295" text-anchor="start" font-size="16" font-weight="bold" fill="#333">11</text>
+  <text x="512" y="295" text-anchor="end" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">A4</text>
+  <text x="468" y="295" text-anchor="end" font-size="11" fill="#bbb">(in)</text>
+  <line x1="530" y1="340" x2="575" y2="340" stroke="#888" stroke-width="4"/>
+  <text x="588" y="345" text-anchor="start" font-size="16" font-weight="bold" fill="#333">10</text>
+  <text x="512" y="345" text-anchor="end" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">Y3</text>
+  <text x="468" y="345" text-anchor="end" font-size="11" fill="#bbb">(out)</text>
+  <line x1="530" y1="390" x2="575" y2="390" stroke="#888" stroke-width="4"/>
+  <text x="588" y="395" text-anchor="start" font-size="16" font-weight="bold" fill="#333">9</text>
+  <text x="512" y="395" text-anchor="end" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">B3</text>
+  <text x="468" y="395" text-anchor="end" font-size="11" fill="#bbb">(in)</text>
+  <line x1="530" y1="440" x2="575" y2="440" stroke="#888" stroke-width="4"/>
+  <text x="588" y="445" text-anchor="start" font-size="16" font-weight="bold" fill="#333">8</text>
+  <text x="512" y="445" text-anchor="end" font-size="16" fill="#f5f5f5" font-family="Consolas, monospace">A3</text>
+  <text x="468" y="445" text-anchor="end" font-size="11" fill="#bbb">(in)</text>
+</svg>

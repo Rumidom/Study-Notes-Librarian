@@ -1,6 +1,7 @@
 # 555 Timer Astable Mode
 ![Astable Mode Circuit](</study_cards/555 Timer/images/Astable mode.png>)
 
+### How this circuit works
 In Astable Mode the 555 works as a Oscillator circuit. pin 2 and pin 6 are connected together allowing the circuit to re-trigger itself on each and every cycle. During each cycle capacitor, C charges up through both timing resistors, R1 and the potentiometer POT1 but discharges itself only through POT1, POT1 as the other side of POT1 is connected to the discharge pin.
 this way POT1+R1 dictates the charging time t1 while just the POT sets the discharging time t2.
 

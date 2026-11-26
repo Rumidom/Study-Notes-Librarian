@@ -1,7 +1,7 @@
 # How the 555 Timer Works
 ![555 timer internal circuitry](</study_cards/555 Timer/images/Inside-555-timer-sketched.png>)
 
-The 555 Timers name comes from the fact that there are three 5kΩ resistors connected together internally producing a voltage divider network between the supply voltage at pin 8 and ground at pin 1. This produces a voltage divider where 1/3Vcc and 2/3Vcc can be compared against the Trigger and Threshold pins respectively.
+The 555 Timers name comes from the fact that there are three 5kΩ resistors connected together internally producing, these resistors are in series and connect the supply voltage at pin 8 and ground at pin 1. This produces a voltage divider where 1/3Vcc and 2/3Vcc can be compared against the Trigger and Threshold pins respectively.
 
 The two comparators produce an output voltage dependent upon the voltage difference at their inputs which is determined by the charging and discharging action of an externally connected capacitor.
 

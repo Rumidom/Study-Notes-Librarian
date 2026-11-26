@@ -3,6 +3,14 @@
 
 ![74x00 Pinout](</study_cards/7400 Series Chips/images/74x00_package-and-pinout.png>)
 
+The 74×00 gives you four basic NAND gates that can be used individually.
+
+A NAND gate is a logic gate that gives you a 0 (LOW) only if all of its inputs are 1 (HIGH). see the truth table below:
+
+<center><img alt="nand truth table"  width="200" src="/study_cards/7400 Series Chips/images/nand_truth_table.png"></center>
+
+A NAND gate is also know as a universal gate, meaning that any other gate can be represented as a combination of NAND gates.
+
 ### Chip technologies 
 
 **74HC00 - HC stands for High-speed CMOS.**
@@ -21,6 +29,7 @@
 [**74LS00**](https://www.ti.com/lit/ds/symlink/sn74ls00.pdf)
 
 
-Sources
+Sources:
 https://www.ti.com/product/SN74LS00#params
 https://www.build-electronic-circuits.com/7400-series-integrated-circuits/74hc00-74ls00/
+https://en.wikipedia.org/wiki/NAND_logic

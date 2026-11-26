@@ -1,7 +1,7 @@
 # 555 Timer Monostable Mode
 ![Monostable Mode Circuit](</study_cards/555 Timer/images/Monostable mode.png>)
 
-### Operation
+### How this circuit works
 In monostable Mode the Output (Pin 3) remains in a low state until a low pulse is observed on the Trigger (Pin 2). The 555 will remain in this “HIGH” unstable output state until the time period set up by the R1 x C1 network has elapsed. The amount of time that the output voltage remains “HIGH” or at a logic “1” level, is given by the following time constant equation.
 
 ```

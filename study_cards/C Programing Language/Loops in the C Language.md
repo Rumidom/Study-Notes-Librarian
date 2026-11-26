@@ -1,4 +1,4 @@
-## Loops on the C Language
+## Loops in the C Language
 
 ### For loop
 
@@ -54,5 +54,38 @@ int main() {
   return 0;
 }
 ```
+
+### do-while Loop
+
+Similarly to a while loop a do-while loop repeats the body of the loop until a condition is met. however the condition checking is done after the code block is executed.
+ 
+```c
+do {
+    // Body of loop
+}while (condition);
+```
+
+```
+#include <stdio.h>
+ 
+int main() {
+    
+  // Initialization expression
+  int i = 0; 
+  
+  do {
+    // loop body
+    printf( "%d ", i);   
+ 
+    // Update expression
+    i++;
+    
+    // Condition to check
+  }  while (i <= 10);   
+  
+  return 0;
+}
+```
+
 sources:
 https://www.geeksforgeeks.org/c/c-loops/

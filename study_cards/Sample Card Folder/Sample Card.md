@@ -12,15 +12,16 @@
 ~~Strikethrough~~
 - bullet points
 
+[link](https://www.google.com)
+
 ## Tasks
 - [x] task 1
 - [ ] task 2
 
-[link](https://www.google.com)
-
+## Images
 ![image example](</study_cards/Sample Card Folder/images/snowflakes.png>)
 
-<center><img width="200" src="/study_cards/Sample Card Folder/images/Bird_illustration.png"></center>
+<center><img width="200" alt="bird ilustration"  src="/study_cards/Sample Card Folder/images/Bird_illustration.png"></center>
 
 ## Tables
 | Tables        | Are           | Cool  |

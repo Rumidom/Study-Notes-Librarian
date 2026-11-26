@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="450" height="470" viewBox="0 0 450 470" font-family="Arial, Helvetica, sans-serif">
+  <rect width="450" height="470" fill="#fdfdfd"/>
+  <text x="225" y="44" text-anchor="middle" font-size="22" font-weight="bold" fill="#222">2-Input NOR Gate</text>
+  <text x="225" y="76" text-anchor="middle" font-size="17" fill="#444" font-family="Consolas, monospace">Y = NOT (A OR B)</text>
+  <rect x="60" y="150" width="330" height="62" fill="#3a3a3a"/>
+  <text x="115" y="190" text-anchor="middle" font-size="19" font-weight="bold" fill="#fff">A</text>
+  <text x="225" y="190" text-anchor="middle" font-size="19" font-weight="bold" fill="#fff">B</text>
+  <text x="335" y="190" text-anchor="middle" font-size="19" font-weight="bold" fill="#fff">Y</text>
+  <rect x="60" y="212" width="330" height="62" fill="#f0f0f0" stroke="#ccc" stroke-width="1"/>
+  <text x="115" y="253" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">0</text>
+  <text x="225" y="253" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">0</text>
+  <text x="335" y="253" text-anchor="middle" font-size="20" fill="#b5541f" font-family="Consolas, monospace" font-weight="bold">1</text>
+  <rect x="60" y="274" width="330" height="62" fill="#ffffff" stroke="#ccc" stroke-width="1"/>
+  <text x="115" y="315" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">0</text>
+  <text x="225" y="315" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">1</text>
+  <text x="335" y="315" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace" font-weight="bold">0</text>
+  <rect x="60" y="336" width="330" height="62" fill="#f0f0f0" stroke="#ccc" stroke-width="1"/>
+  <text x="115" y="377" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">1</text>
+  <text x="225" y="377" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">0</text>
+  <text x="335" y="377" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace" font-weight="bold">0</text>
+  <rect x="60" y="398" width="330" height="62" fill="#ffffff" stroke="#ccc" stroke-width="1"/>
+  <text x="115" y="439" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">1</text>
+  <text x="225" y="439" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace">1</text>
+  <text x="335" y="439" text-anchor="middle" font-size="20" fill="#333" font-family="Consolas, monospace" font-weight="bold">0</text>
+  <text x="225" y="440" text-anchor="middle" font-size="13" fill="#666">Output is HIGH only when both inputs are LOW.</text>
+</svg>

@@ -16,7 +16,10 @@ class LLMError(RuntimeError):
 
 SMALLTALK_RE = re.compile(
     r"^(hi|hello|hey|yo|good (morning|afternoon|evening)|thanks|thank you|"
-    r"ok|okay|cool|nice|who are you|what can you do|how are you)\b",
+    r"ok|okay|cool|nice|who are you|what can you do|how are you|"
+    r"what tools (do you have|do you use|can you use|are available)|"
+    r"what (capabilities|features) (do you have|are available)|"
+    r"what are your (tools|capabilities|features))\b",
     re.IGNORECASE,
 )
 SEARCH_TRIGGER_RE = re.compile(
@@ -191,8 +194,17 @@ Rules:
 - Keep prose under 120 words unless code needs more.
 """
 
-CHAT_SYSTEM = """You are study notes librarian, a concise technical assistant powered by {model}
-Answer directly and briefly. Do not show chain-of-thought or <think> tags."""
+CHAT_SYSTEM = """You are Study Notes Librarian, a concise technical assistant powered by {model}.
+Answer directly and briefly. Do not show chain-of-thought or <think> tags.
+
+Capabilities and tools in this app:
+- Search local Markdown study cards in `study_cards/` first (keyword search, relevance check).
+- Search the web when needed using DuckDuckGo and Brave Search (Brave requires an API key).
+- Read top web pages, extract/summarize relevant content, and answer with inline source citations like [1].
+- Present matching study cards directly when they answer the question.
+- Help users manage study cards through the UI (create, edit, browse, export, delete).
+
+If the user asks for current/web information or local notes, explain that you can look them up when they ask a specific question."""
 
 SEARCH_KEYWORDS_TOOL = {
     "type": "function",
