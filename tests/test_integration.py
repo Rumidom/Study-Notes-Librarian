@@ -310,7 +310,7 @@ class CardRelevanceModelTests(unittest.TestCase):
         ("pi pico ADC", "Pi Pico SDK/Pi Pico ADC Example.md", True),
         ("what is the maximum ADC value on the pi pico?", "Pi Pico SDK/Pi Pico ADC Example.md", True),
         ("how do I use a for loop in C?", "C Programing Language/Loops in the C Language.md", True),
-        ("what is the pinout for the pi pico?", "Pi Pico Pinout/Raspberry Pi Pico Pin-out.md", True),
+        ("what is the pinout for the pi pico?", "Microcontroller Pinouts/Raspberry Pi Pico Pin-out.md", True),
         (
             "what does the 74HC00 chip do?",
             "7400 Series Chips/7400 Quad Nand Chip [74LS00-74HC00].md",
@@ -486,6 +486,56 @@ class Timer555CardTests(unittest.TestCase):
     ]
 
     def test_555_questions_find_their_card(self):
+        agent = Agent()
+        self.addCleanup(agent.close)
+
+        for question, expected_title in self.CASES:
+            with self.subTest(question=question):
+                result = agent.run(question)
+                titles = [source["title"] for source in result["sources"]]
+                self.assertIn(expected_title, titles)
+
+
+@requires_server
+class CLanguageCardTests(unittest.TestCase):
+    """Questions about C language basics should retrieve the matching card."""
+
+    CASES = [
+        (
+            "How do I write a for loop in C?",
+            "Loops in the C Language",
+        ),
+        (
+            "What is the difference between a while loop and a do-while loop in C?",
+            "Loops in the C Language",
+        ),
+        (
+            "When is the condition checked in a do-while loop in C?",
+            "Loops in the C Language",
+        ),
+        (
+            "How do I declare and dereference a pointer in C?",
+            "Pointers and arrays in C",
+        ),
+        (
+            "What is a NULL pointer in C?",
+            "Pointers and arrays in C",
+        ),
+        (
+            "What is a dangling pointer in C?",
+            "Pointers and arrays in C",
+        ),
+        (
+            "How do arrays work in C?",
+            "Pointers and arrays in C",
+        ),
+        (
+            "How do I create a multidimensional array in C?",
+            "Pointers and arrays in C",
+        ),
+    ]
+
+    def test_c_language_questions_find_their_card(self):
         agent = Agent()
         self.addCleanup(agent.close)
 

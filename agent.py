@@ -262,14 +262,14 @@ CARD_RELEVANCE_TOOL = {
     "type": "function",
     "function": {
         "name": "card_is_relevant",
-        "description": "Report whether the study card answers the user's question.",
+        "description": "Report whether the markdown text answers the user's question.",
         "parameters": {
             "type": "object",
             "properties": {
                 "relevant": {
                     "type": "boolean",
                     "description": (
-                        "true only when the card answers the question or contains "
+                        "true only when the text answers the question or contains "
                         "the requested information; false when it is unrelated."
                     )
                 }
@@ -280,9 +280,9 @@ CARD_RELEVANCE_TOOL = {
 }
 
 CARD_RELEVANCE_SYSTEM = (
-    "Decide whether the study card answers the user's question or contains the "
+    "Decide whether the markdown text answers the user's question or contains the "
     "information the user is after. "
-    "Call card_is_relevant with relevant=true only when the card contains the "
+    "Call card_is_relevant with relevant=true only when the text contains the "
     "information requested.  relevant=false otherwise."
 )
 
@@ -543,7 +543,7 @@ class Agent:
                         "role": "user",
                         "content": (
                             f"Question: {message[:400]}\n\n"
-                            f"Card ({hit.title}):\n{card_text[:3000]}"
+                            f"Markdown text ({hit.title}):\n{card_text[:3000]}"
                         ),
                     },
                 ],
