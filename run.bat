@@ -25,7 +25,7 @@ if not exist ".venv\.installed" (
 
 rem Load settings saved by the Settings dialog into this shell.
 set "ENV_SCRIPT=.llama-env.cmd"
-"%VENV_PY%" -c "import os; from dotenv import load_dotenv; load_dotenv(); keys=[('LLM_MODEL','MiniCPM5-2B'),('N_CTX','6144'),('N_BATCH','512'),('N_THREADS',''),('N_GPU_LAYERS','0'),('LLAMA_SERVER_HOST','127.0.0.1'),('LLAMA_SERVER_PORT','5001')]; f=open('.llama-env.cmd','w',encoding='utf-8'); [f.write(f'set {k}={os.getenv(k,d)}\n') for k,d in keys]; f.close()"
+"%VENV_PY%" -c "import os; from dotenv import load_dotenv; from download_and_check_model import DEFAULT_MODEL_REPO, model_name; load_dotenv(); keys=[('MODEL_REPO',DEFAULT_MODEL_REPO),('N_CTX','6144'),('N_BATCH','512'),('N_THREADS',''),('N_GPU_LAYERS','0'),('LLAMA_SERVER_HOST','127.0.0.1'),('LLAMA_SERVER_PORT','5001')]; f=open('.llama-env.cmd','w',encoding='utf-8'); [f.write(f'set {k}={os.getenv(k,d)}\n') for k,d in keys]; f.write(f'set LLM_MODEL={model_name()}\n'); f.close()"
 if errorlevel 1 goto :error
 call "%ENV_SCRIPT%"
 del "%ENV_SCRIPT%" >nul 2>nul

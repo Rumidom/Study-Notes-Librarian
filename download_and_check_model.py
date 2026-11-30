@@ -12,13 +12,21 @@ BASE_DIR = Path(__file__).resolve().parent
 
 MIN_MODEL_BYTES = 100 * 1024 * 1024
 
+DEFAULT_MODEL_REPO = "peculiar-ragdoll/Sharp-MiniCPM5-2B-GGUF"
+DEFAULT_MODEL_FILE = "Sharp-MiniCPM5-2B-Q6_K_XL.gguf"
+
 
 def model_repo() -> str:
-    return os.getenv("MODEL_REPO", "openbmb/MiniCPM5-2B-GGUF")
+    return os.getenv("MODEL_REPO", DEFAULT_MODEL_REPO)
+
+
+def model_name() -> str:
+    """Derive the llama.cpp model alias from the repository name."""
+    return model_repo().split("/")[1].replace("-GGUF", "")
 
 
 def model_file() -> str:
-    return os.getenv("MODEL_FILE", "MiniCPM5-2B-Q4_K_M.gguf")
+    return os.getenv("MODEL_FILE", DEFAULT_MODEL_FILE)
 
 
 def model_path() -> Path:

@@ -43,7 +43,7 @@ if [ "$DEFAULT_THREADS" -lt 1 ]; then
 fi
 N_THREADS="${N_THREADS:-$DEFAULT_THREADS}"
 N_GPU_LAYERS="${N_GPU_LAYERS:-0}"
-LLM_MODEL="${LLM_MODEL:-MiniCPM5-2B}"
+LLM_MODEL="$("$VENV_PY" -c 'from download_and_check_model import model_name; print(model_name())')"
 
 find_llama() {
   if [ -n "${LLAMA_SERVER_BIN:-}" ] && [ -x "${LLAMA_SERVER_BIN}" ]; then

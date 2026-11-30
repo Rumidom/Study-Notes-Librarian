@@ -9,6 +9,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 import app as app_module
+import download_and_check_model
 import tools
 
 STATIC_DIR = Path(app_module.__file__).resolve().parent / "static"
@@ -112,6 +113,15 @@ class GetConfigTests(ConfigTestCase):
         self.assertEqual(fields["MAX_SOURCES"]["type"], "int")
         self.assertEqual(fields["MAX_SOURCES"]["min"], 1)
         self.assertEqual(fields["MAX_SOURCES"]["max"], 10)
+
+    def test_model_repo_replaces_model_name(self):
+        fields = config_fields(self.get_config())
+
+        self.assertIn("MODEL_REPO", fields)
+        self.assertNotIn("LLM_MODEL", fields)
+        self.assertEqual(fields["MODEL_REPO"]["default"], download_and_check_model.DEFAULT_MODEL_REPO)
+        self.assertEqual(fields["MODEL_FILE"]["default"], download_and_check_model.DEFAULT_MODEL_FILE)
+        self.assertTrue(fields["MODEL_REPO"]["restart"])
 
     def test_values_come_from_environment_then_defaults(self):
         os.environ["MAX_SOURCES"] = "7"

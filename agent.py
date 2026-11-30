@@ -8,6 +8,7 @@ import time
 
 import requests
 
+from download_and_check_model import model_name
 from tools import SearchHit, search_study_cards_multi, search_web
 
 
@@ -366,7 +367,7 @@ def _context_block(sources, summaries=None) -> str:
 
 class Agent:
     def __init__(self) -> None:
-        self.model_name = os.getenv("LLM_MODEL", "MiniCPM5-2B")
+        self.model_name = model_name()
 
         self._state = "inactive"
         self._loading = False
@@ -910,8 +911,8 @@ class Agent:
         if ok:
             if teasers:
                 detail = (
-                    f"Condensed {pages} page(s), "
-                    f"Condensed {teasers} search teasers into short summaries."
+                    f"Condensed {pages} page(s) and {teasers} search teasers "
+                    "into short summaries."
                 )
             else:
                 detail = f"Condensed {pages} page(s) into short summaries."

@@ -19,6 +19,7 @@ from flask import Flask, jsonify, render_template, request, send_file, send_from
 
 import tools
 from agent import Agent
+from download_and_check_model import DEFAULT_MODEL_FILE, DEFAULT_MODEL_REPO
 
 BASE_DIR = Path(__file__).resolve().parent
 ENV_PATH = BASE_DIR / ".env"
@@ -86,11 +87,11 @@ CONFIG_GROUPS = [
         "restart": True,
         "fields": [
             {
-                "key": "LLM_MODEL",
-                "label": "Model name",
+                "key": "MODEL_REPO",
+                "label": "Model repository",
                 "type": "text",
-                "default": "MiniCPM5-2B",
-                "hint": "Name shown in the UI and sent to the llama.cpp server.",
+                "default": DEFAULT_MODEL_REPO,
+                "hint": "Hugging Face repo (owner/name). Model name is derived from it.",
             },
             {
                 "key": "MAX_TOKENS",
@@ -106,7 +107,7 @@ CONFIG_GROUPS = [
                 "key": "MODEL_FILE",
                 "label": "Model file",
                 "type": "text",
-                "default": "MiniCPM5-2B-Q4_K_M.gguf",
+                "default": DEFAULT_MODEL_FILE,
                 "hint": "GGUF file downloaded from the repository.",
             },
             {

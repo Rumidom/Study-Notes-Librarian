@@ -113,6 +113,32 @@ class SearchStudyCardsTests(unittest.TestCase):
 
         self.assertEqual([hit.title for hit in hits], ["ADC Notes"])
 
+    def test_plural_query_scores_the_same_as_singular(self):
+        self.write("loops in c.md", "a loop repeats")
+
+        singular = tools._search_cards("loop", 5)
+        plural = tools._search_cards("loops", 5)
+
+        self.assertEqual(len(singular), 1)
+        self.assertEqual(len(plural), 1)
+        self.assertEqual(singular[0][0], plural[0][0])
+
+    def test_plural_card_matches_singular_query(self):
+        self.write("loop in c.md", "loops repeat")
+
+        self.assertEqual([hit.title for hit in self.search("loop")], ["loop in c"])
+
+    def test_hyphenated_terms_are_kept(self):
+        self.assertEqual(tools._tokens("do-while"), ["do-while"])
+        self.assertIn("do-while", tools._query_terms("a do-while loop"))
+
+    def test_hyphenated_part_number_still_matches_its_parts(self):
+        self.write("7400 chip [74LS00-74HC00].md", "74HC00 pin-out")
+
+        hits = self.search("what is the 74HC00 pin-out")
+
+        self.assertEqual([hit.title for hit in hits], ["7400 chip [74LS00-74HC00]"])
+
     def test_phrase_in_filename_ranks_first(self):
         self.write("keyword notes.md", "unrelated body text.")
         self.write("other.md", "keyword appears in the body.")

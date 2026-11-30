@@ -30,7 +30,7 @@ STUDY_STOPWORDS = {
     "should", "would", "will", "tell", "give", "show", "explain", "need",
     "want", "using", "and", "or", "if", "then", "than",
 }
-TOKEN_RE = re.compile(r"[a-z0-9]+")
+TOKEN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 STRONG_TOKEN_RE = re.compile(r"[a-z]+\d|\d+[a-z]")
 
 
@@ -69,8 +69,33 @@ def _normalize_url(url) -> str:
     return f"{parsed.scheme}://{parsed.netloc}{parsed.path}".rstrip("/")
 
 
+def _stem(token) -> str:
+    """Fold simple English plurals so "loop" and "loops" score the same."""
+    if "-" in token:
+        return "-".join(_stem(part) for part in token.split("-"))
+    if len(token) <= 3:
+        return token
+    if token.endswith("ies") and len(token) > 4:
+        return token[:-3] + "y"
+    if token.endswith(("sses", "shes", "ches", "xes", "zes")):
+        return token[:-2]
+    if token.endswith("s") and not token.endswith(("ss", "us", "is")):
+        return token[:-1]
+    return token
+
+
 def _tokens(text) -> list[str]:
-    return TOKEN_RE.findall((text or "").lower())
+    return [_stem(token) for token in TOKEN_RE.findall((text or "").lower())]
+
+
+def _with_hyphen_parts(tokens) -> list[str]:
+    """Keep compounds intact but also index their parts for matching."""
+    expanded: list[str] = []
+    for token in tokens:
+        expanded.append(token)
+        if "-" in token:
+            expanded.extend(token.split("-"))
+    return expanded
 
 
 def _query_terms(query) -> list[str]:
@@ -140,8 +165,8 @@ def _card_score(path, content, terms, query_tokens) -> float | None:
 
     name_token_list = _tokens(path.stem)
     content_token_list = _tokens(content)
-    name_tokens = set(name_token_list)
-    content_tokens = set(content_token_list)
+    name_tokens = set(_with_hyphen_parts(name_token_list))
+    content_tokens = set(_with_hyphen_parts(content_token_list))
 
     matched_name = [term for term in terms if term in name_tokens]
     matched_content = [term for term in terms if term in content_tokens]

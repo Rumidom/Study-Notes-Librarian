@@ -36,6 +36,12 @@ class ModelFileTests(unittest.TestCase):
         path = download_and_check_model.ensure_model()
         self.assertTrue(path.is_file())
 
+    def test_model_name_is_derived_from_repo(self):
+        with patch.dict(os.environ, {"MODEL_REPO": "example/My-Cool-Model-GGUF"}):
+            self.assertEqual(download_and_check_model.model_name(), "My-Cool-Model")
+        with patch.dict(os.environ, {"MODEL_REPO": "example/Double-GGUF-GGUF"}):
+            self.assertEqual(download_and_check_model.model_name(), "Double")
+
     def test_set_model_path_env_variable_writes_cmd_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = os.path.join(tmp, "model-path.cmd")
@@ -298,6 +304,7 @@ class CardRelevanceTests(unittest.TestCase):
         self.assertEqual(rejected, [])
 
 
+@requires_server
 class CardRelevanceModelTests(unittest.TestCase):
     """How well the model keeps useful cards and drops the rest.
 

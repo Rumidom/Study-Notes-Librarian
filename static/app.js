@@ -1,3 +1,5 @@
+const MODEL_NAME = document.body.dataset.model || "";
+
 const state = {
   conversation: [],
   busy: false,
@@ -576,7 +578,7 @@ async function sendMessage(value) {
     const meta = [
       `${result.sources?.length || 0} sources`,
       `${seconds}s`,
-      result.llm_failed ? "fallback" : result.model || "MiniCPM5-2B",
+      result.llm_failed ? "fallback" : result.model || MODEL_NAME,
     ];
     addMessage("assistant", result.answer, { sources: result.sources || [], meta });
     state.conversation.push({ role: "assistant", content: result.answer });
@@ -622,7 +624,7 @@ function clearChat() {
 
 function updateStatus(health) {
   const status = health.status || "inactive";
-  const model = health.model || "MiniCPM5-2B";
+  const model = health.model || MODEL_NAME;
   elemts.modelStatus.dataset.state = health.loading ? "loading" : status;
   elemts.modelStatus.title = health.message || "";
 
