@@ -5,7 +5,6 @@ Study-Notes-Librarian is a privacy focused search AI agent powered by a local GG
 Study-Notes-Librarian prioritizes searching your "study_cards" folder first, you are encouraged to create study_cards for often searched subjects. It uses the privacy focused search engines [Brave Search](https://search.brave.com/) and [DuckDuckGo](https://duckduckgo.com/) when searching online. The model runs in a llama.cpp server on your machine, so your data wont be sent to any AI provider. Searching can also be accomplished offline, but will only yield results from your study_cards folder. Each step the agent took to reach the answer is also presented in a flow-chart along with the search sources.
 
 ![alt text](https://github.com/Rumidom/Study-Notes-Librarian/blob/main/images/Screenshot%202026-11-11%2023-55-54.png)
-![alt text](https://github.com/Rumidom/Study-Notes-Librarian/blob/main/images/Screenshot%202026-11-11%2023-56-22.png)
 
 ## TODO
 - [x] Add study card editor
@@ -40,8 +39,11 @@ The integration tests exercise the app end-to-end against the real model and nee
 
 Tests that need the model are skipped when the llama.cpp server is not reachable.
 
+
 ## License
 Study-Notes-Librarian was made using GLM 4.6(Big Pickle) and is MIT licensed
 
-# Support
+![alt text](https://raw.githubusercontent.com/Rumidom/Study-Notes-Librarian/c40c474e3b0353de8bfb45103c0958a9fdfd63b9/images/build-with-ai.svg)
+
+## Support
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M4M41NQV7I)
