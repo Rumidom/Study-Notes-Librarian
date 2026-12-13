@@ -40,6 +40,12 @@ MAX_IMPORT_UNCOMPRESSED_BYTES = 256 * 1024 * 1024
 MAX_IMPORT_ENTRIES = 2000
 IMPORT_PREFIX = "study_cards"
 
+# Chat history is client-supplied, so validate and bound it before handing it to
+# the model. 20 turns = 40 messages; only the newest messages are kept.
+MAX_CHAT_HISTORY_MESSAGES = 40
+MAX_CHAT_HISTORY_CONTENT_CHARS = 8000
+CHAT_ROLES = {"user", "assistant"}
+
 CONFIG_GROUPS = [
     {
         "name": "Web search",
@@ -730,26 +736,51 @@ def save_config():
     )
 
 
+def _validate_chat_history(history):
+    """Return (cleaned_history, error_message) for client-supplied chat history."""
+    if history is None:
+        return [], None
+    if not isinstance(history, list):
+        return None, "History must be a list."
+
+    cleaned = []
+    for index, item in enumerate(history):
+        if not isinstance(item, dict):
+            return None, f"History item {index} must be an object with role and content."
+        role = item.get("role")
+        content = item.get("content")
+        if not isinstance(role, str) or role not in CHAT_ROLES:
+            return None, f"History item {index} has an invalid role (use 'user' or 'assistant')."
+        if not isinstance(content, str):
+            return None, f"History item {index} must have string content."
+        content = content.strip()
+        if content:
+            cleaned.append({"role": role, "content": content[:MAX_CHAT_HISTORY_CONTENT_CHARS]})
+
+    # Keep the newest messages; older turns are dropped instead of growing the context.
+    return cleaned[-MAX_CHAT_HISTORY_MESSAGES:], None
+
+
 @app.post("/api/chat")
 def chat():
     payload = request.get_json(silent=True) or {}
     message = str(payload.get("message", "")).strip()
-    history = payload.get("history", [])
     search_cards_first = payload.get("search_study_cards_first", True)
 
     if not message:
         return jsonify({"error": "Message is required."}), 400
     if len(message) > 8000:
         return jsonify({"error": "Message is too long (max 8000 characters)."}), 400
-    if history is not None and not isinstance(history, list):
-        return jsonify({"error": "History must be a list."}), 400
+    history, history_error = _validate_chat_history(payload.get("history", []))
+    if history_error:
+        return jsonify({"error": history_error}), 400
     if not isinstance(search_cards_first, bool):
         return jsonify({"error": "search_study_cards_first must be a boolean."}), 400
 
     try:
         result = agent.run(
             message,
-            history if isinstance(history, list) else [],
+            history,
             search_study_cards_first=search_cards_first,
         )
     except Exception as exc:

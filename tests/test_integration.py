@@ -599,6 +599,86 @@ class AppTests(unittest.TestCase):
         response = self.client.post("/api/chat", json={"message": "   "})
         self.assertEqual(response.status_code, 400)
 
+    def _chat_with_mocked_agent(self, payload):
+        with patch.object(
+            self.app_module.agent, "run", return_value={"answer": "ok"}
+        ) as run:
+            response = self.client.post("/api/chat", json=payload)
+        return response, run
+
+    def test_chat_passes_valid_history_to_agent(self):
+        history = [
+            {"role": "user", "content": "first question"},
+            {"role": "assistant", "content": "first answer"},
+        ]
+        response, run = self._chat_with_mocked_agent(
+            {"message": "hello", "history": history}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(run.call_args.args[1], history)
+
+    def test_chat_keeps_only_newest_history_messages(self):
+        history = [
+            {
+                "role": "user" if index % 2 == 0 else "assistant",
+                "content": f"message {index}",
+            }
+            for index in range(60)
+        ]
+        response, run = self._chat_with_mocked_agent(
+            {"message": "hello", "history": history}
+        )
+        self.assertEqual(response.status_code, 200)
+        sent = run.call_args.args[1]
+        self.assertEqual(len(sent), self.app_module.MAX_CHAT_HISTORY_MESSAGES)
+        self.assertEqual(sent, history[-self.app_module.MAX_CHAT_HISTORY_MESSAGES:])
+
+    def test_chat_trims_long_history_content(self):
+        history = [{"role": "user", "content": "x" * 12000}]
+        response, run = self._chat_with_mocked_agent(
+            {"message": "hello", "history": history}
+        )
+        self.assertEqual(response.status_code, 200)
+        sent = run.call_args.args[1]
+        self.assertEqual(
+            len(sent[0]["content"]), self.app_module.MAX_CHAT_HISTORY_CONTENT_CHARS
+        )
+
+    def test_chat_rejects_non_list_history(self):
+        response, run = self._chat_with_mocked_agent(
+            {"message": "hello", "history": "not a list"}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("list", response.get_json()["error"])
+        run.assert_not_called()
+
+    def test_chat_rejects_non_dict_history_item(self):
+        response, run = self._chat_with_mocked_agent(
+            {"message": "hello", "history": ["not an object"]}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("object", response.get_json()["error"])
+        run.assert_not_called()
+
+    def test_chat_rejects_invalid_history_role(self):
+        response, run = self._chat_with_mocked_agent(
+            {
+                "message": "hello",
+                "history": [{"role": "system", "content": "hi"}],
+            }
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("role", response.get_json()["error"])
+        run.assert_not_called()
+
+    def test_chat_rejects_non_string_history_content(self):
+        response, run = self._chat_with_mocked_agent(
+            {"message": "hello", "history": [{"role": "user", "content": 123}]}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("content", response.get_json()["error"])
+        run.assert_not_called()
+
     def test_config_lists_groups(self):
         body = self.client.get("/api/config").get_json()
         self.assertEqual(len(body["groups"]), 3)
