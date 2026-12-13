@@ -121,5 +121,204 @@ class ExportTests(StudyCardApiTestCase):
         self.assertIn("error", response.get_json())
 
 
+class ImportTests(StudyCardApiTestCase):
+    def make_zip(self, entries):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
+            for name, content in entries.items():
+                if isinstance(content, str):
+                    content = content.encode("utf-8")
+                bundle.writestr(name, content)
+        return buffer.getvalue()
+
+    def post_zip(self, entries, name="cards.zip", **form):
+        payload = {"archive": (io.BytesIO(self.make_zip(entries)), name)}
+        payload.update(form)
+        return self.client.post(
+            "/api/study-cards/import", data=payload, content_type="multipart/form-data"
+        )
+
+    def test_imports_export_style_archive(self):
+        response = self.post_zip(
+            {
+                "study_cards/Note.md": "# Note\n",
+                "study_cards/images/pic.png": b"\x89PNG",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual((body["cards"], body["images"]), (1, 1))
+        self.assertEqual((self.root / "Note.md").read_text(encoding="utf-8"), "# Note\n")
+        self.assertEqual((self.root / "images" / "pic.png").read_bytes(), b"\x89PNG")
+
+    def test_imports_plain_archive_with_folders(self):
+        response = self.post_zip(
+            {
+                "Topic/Card.md": "# Card\n",
+                "Topic/images/diagram.webp": b"webp",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue((self.root / "Topic" / "Card.md").is_file())
+        self.assertTrue((self.root / "Topic" / "images" / "diagram.webp").is_file())
+
+    def test_skips_hidden_and_macos_entries(self):
+        response = self.post_zip(
+            {
+                ".DS_Store": b"junk",
+                "__MACOSX/._Note.md": b"junk",
+                "Note.md": "# Note\n",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["cards"], 1)
+        self.assertFalse((self.root / ".DS_Store").exists())
+        self.assertFalse((self.root / "__MACOSX").exists())
+
+    def test_rejects_other_file_types_without_writing(self):
+        response = self.post_zip({"Note.md": "# Note\n", "notes.txt": "secret\n"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("notes.txt", response.get_json()["error"])
+        self.assertFalse((self.root / "Note.md").exists())
+
+    def test_rejects_path_traversal(self):
+        outside = self.base / "escape.md"
+        response = self.post_zip({"study_cards/../../escape.md": "# escape\n"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(outside.exists())
+
+    def test_rejects_symbolic_links(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as bundle:
+            info = zipfile.ZipInfo("link.md")
+            info.external_attr = (0o120777 << 16)
+            bundle.writestr(info, "Note.md")
+
+        response = self.client.post(
+            "/api/study-cards/import",
+            data={"archive": (io.BytesIO(buffer.getvalue()), "cards.zip")},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("symbolic link", response.get_json()["error"].lower())
+
+    def test_rejects_invalid_zip(self):
+        response = self.client.post(
+            "/api/study-cards/import",
+            data={"archive": (io.BytesIO(b"not a zip"), "cards.zip")},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse((self.root / "not a zip").exists())
+
+    def test_rejects_archive_without_cards_or_images(self):
+        response = self.post_zip({"folder/": b""})
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_reports_conflicts_and_overwrites_when_asked(self):
+        self.write_card("Note.md", "# Old\n")
+
+        response = self.post_zip({"study_cards/Note.md": "# New\n"})
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.get_json()["conflicts"], ["Note.md"])
+        self.assertEqual((self.root / "Note.md").read_text(encoding="utf-8"), "# Old\n")
+
+        retry = self.post_zip({"study_cards/Note.md": "# New\n"}, overwrite="1")
+
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.get_json()["replaced"], 1)
+        self.assertEqual((self.root / "Note.md").read_text(encoding="utf-8"), "# New\n")
+
+    def test_rejects_non_zip_upload(self):
+        response = self.client.post(
+            "/api/study-cards/import",
+            data={"archive": (io.BytesIO(b"hello"), "cards.tar")},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("zip", response.get_json()["error"].lower())
+
+
+class ImageListTests(StudyCardApiTestCase):
+    def test_lists_images_recursively_and_skips_other_files(self):
+        (self.root / "Topic" / "images").mkdir(parents=True)
+        (self.root / "Topic" / "images" / "a.PNG").write_bytes(b"png")
+        (self.root / "Topic" / "photo.jpg").write_bytes(b"jpg")
+        self.write_card("Topic/Card.md")
+        (self.root / "Topic" / "notes.txt").write_text("nope\n", encoding="utf-8")
+        (self.root / ".hidden").mkdir()
+        (self.root / ".hidden" / "secret.png").write_bytes(b"png")
+
+        response = self.client.get("/api/study-cards/images")
+
+        self.assertEqual(response.status_code, 200)
+        images = response.get_json()["images"]
+        self.assertEqual(
+            [image["path"] for image in images],
+            ["Topic/images/a.PNG", "Topic/photo.jpg"],
+        )
+        self.assertEqual(images[0]["folder"], "Topic/images")
+        self.assertEqual(images[0]["url"], "/study_cards/Topic/images/a.PNG")
+
+    def test_lists_no_images_when_folder_missing(self):
+        self.root.rmdir()
+
+        response = self.client.get("/api/study-cards/images")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["images"], [])
+
+
+class DeleteImageTests(StudyCardApiTestCase):
+    def delete_image(self, payload):
+        return self.client.delete("/api/study-card-image", json=payload)
+
+    def test_deletes_an_image(self):
+        path = self.root / "Topic" / "images" / "a.png"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"png")
+
+        response = self.delete_image({"path": "Topic/images/a.png"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json()["ok"])
+        self.assertFalse(path.exists())
+
+    def test_rejects_missing_path(self):
+        self.assertEqual(self.delete_image({}).status_code, 400)
+        self.assertEqual(self.delete_image({"path": "   "}).status_code, 400)
+        self.assertEqual(self.delete_image({"path": 5}).status_code, 400)
+
+    def test_rejects_path_traversal(self):
+        outside = self.base / "escape.png"
+        outside.write_bytes(b"png")
+
+        response = self.delete_image({"path": "../escape.png"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(outside.exists())
+
+    def test_rejects_non_image_files(self):
+        self.write_card("Note.md")
+
+        response = self.delete_image({"path": "Note.md"})
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue((self.root / "Note.md").exists())
+
+    def test_reports_missing_image(self):
+        self.assertEqual(self.delete_image({"path": "missing.png"}).status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

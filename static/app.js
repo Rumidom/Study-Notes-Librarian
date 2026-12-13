@@ -7,15 +7,25 @@ const state = {
   lastResult: null,
   searchStudyCardsFirst: true,
   cardName: null,
+  cardCursor: null,
+  browserView: "cards",
+  selectedImage: null,
   controller: null,
 };
 
 const elemts = {
   chatScroll: document.getElementById("chatScroll"),
   traceScroll: document.getElementById("traceScroll"),
-  traceTime: document.getElementById("traceTime"),
   topbarNote: document.getElementById("topbarNote"),
   traceTitle: document.getElementById("traceTitle"),
+  browserTabs: document.getElementById("browserTabs"),
+  tabCardBrowser: document.getElementById("tabCardBrowser"),
+  tabImageBrowser: document.getElementById("tabImageBrowser"),
+  imageBrowserPanel: document.getElementById("imageBrowserPanel"),
+  imageBrowserStatus: document.getElementById("imageBrowserStatus"),
+  imageBrowserList: document.getElementById("imageBrowserList"),
+  imageInsertBtn: document.getElementById("imageInsertBtn"),
+  imagePreviewBtn: document.getElementById("imagePreviewBtn"),
   prompt: document.getElementById("prompt"),
   composer: document.getElementById("composer"),
   sendBtn: document.getElementById("sendBtn"),
@@ -31,12 +41,15 @@ const elemts = {
   cardMarkdown: document.getElementById("cardMarkdown"),
   cardPreview: document.getElementById("cardPreview"),
   cardFolder: document.getElementById("cardFolder"),
+  cardFolders: document.getElementById("cardFolders"),
   cardName: document.getElementById("cardName"),
   cardSaveBtn: document.getElementById("cardSaveBtn"),
   cardSaveStatus: document.getElementById("cardSaveStatus"),
   cardBrowserPanel: document.getElementById("cardBrowserPanel"),
   cardBrowserStatus: document.getElementById("cardBrowserStatus"),
   cardBrowserList: document.getElementById("cardBrowserList"),
+  cardsImportBtn: document.getElementById("cardsImportBtn"),
+  cardsImportInput: document.getElementById("cardsImportInput"),
   cardsExportBtn: document.getElementById("cardsExportBtn"),
   requestMeta: document.getElementById("requestMeta"),
   modelStatus: document.getElementById("modelStatus"),
@@ -50,6 +63,7 @@ const elemts = {
   settingsStatus: document.getElementById("settingsStatus"),
   settingsSave: document.getElementById("settingsSave"),
   confirmOverlay: document.getElementById("confirmOverlay"),
+  confirmTitle: document.getElementById("confirmTitle"),
   confirmMessage: document.getElementById("confirmMessage"),
   confirmCancel: document.getElementById("confirmCancel"),
   confirmOk: document.getElementById("confirmOk"),
@@ -368,7 +382,6 @@ function addLoadingMessage() {
 }
 
 function setTraceLoading() {
-  elemts.traceTime.textContent = "…";
   const cardsFirst = state.searchStudyCardsFirst;
   const labels = cardsFirst
     ? ["Checking study cards", "Searching the web", "Reading sources", "Writing the answer"]
@@ -409,12 +422,10 @@ function setTraceLoading() {
 
 function clearTrace() {
   elemts.traceScroll.innerHTML = emptyTraceHTML;
-  elemts.traceTime.textContent = "—";
 }
 
 function renderTrace(result) {
   const elapsed = result.elapsed_ms ? `${(result.elapsed_ms / 1000).toFixed(1)}s` : "—";
-  elemts.traceTime.textContent = elapsed;
 
   const sources = Array.isArray(result.sources) ? result.sources : [];
   const tools = Array.isArray(result.tools) ? result.tools : [];
@@ -593,7 +604,6 @@ async function sendMessage(value) {
     }
     const message = error instanceof Error ? error.message : String(error);
     addMessage("assistant", `I hit an error: ${message}`, { meta: ["error"] });
-    elemts.traceTime.textContent = "—";
     elemts.traceScroll.innerHTML = `
       <div class="trace-block">
         <div class="block-head"><h3>Request failed</h3></div>
@@ -761,14 +771,35 @@ function setActiveTab(tab) {
   elemts.cardEditorView.hidden = showConversation;
   elemts.clearBtn.hidden = !showConversation;
   elemts.stopBtn.hidden = !showConversation;
-  elemts.traceTitle.textContent = showConversation ? "Agent Trace" : "Card Browser";
+  elemts.traceTitle.hidden = !showConversation;
+  elemts.browserTabs.hidden = showConversation;
   elemts.traceScroll.hidden = !showConversation;
-  elemts.cardBrowserPanel.hidden = showConversation;
+  elemts.cardBrowserPanel.hidden = true;
+  elemts.imageBrowserPanel.hidden = true;
   if (!showConversation) {
     renderCardPreview();
+    setBrowserView(state.browserView);
+  }
+}
+
+function setBrowserView(view) {
+  const showImages = view === "images";
+  state.browserView = showImages ? "images" : "cards";
+  elemts.tabCardBrowser.classList.toggle("active", !showImages);
+  elemts.tabCardBrowser.setAttribute("aria-selected", String(!showImages));
+  elemts.tabImageBrowser.classList.toggle("active", showImages);
+  elemts.tabImageBrowser.setAttribute("aria-selected", String(showImages));
+  elemts.cardBrowserPanel.hidden = showImages;
+  elemts.imageBrowserPanel.hidden = !showImages;
+  if (showImages) {
+    loadImageBrowser();
+  } else {
     loadCardBrowser();
   }
 }
+
+elemts.tabCardBrowser.addEventListener("click", () => setBrowserView("cards"));
+elemts.tabImageBrowser.addEventListener("click", () => setBrowserView("images"));
 
 elemts.tabConversation.addEventListener("click", () => setActiveTab("conversation"));
 elemts.tabCardEditor.addEventListener("click", () => setActiveTab("cardeditor"));
@@ -795,6 +826,9 @@ function renderCardPreview() {
 //}
 
 elemts.cardMarkdown.addEventListener("input", renderCardPreview);
+["blur", "keyup", "mouseup", "input"].forEach((eventName) => {
+  elemts.cardMarkdown.addEventListener(eventName, rememberCardCursor);
+});
 
 function setCardPaneCollapsed(collapsed) {
   elemts.cardEditorSplit.classList.toggle("source-collapsed", collapsed);
@@ -908,6 +942,78 @@ async function exportCards() {
 
 elemts.cardsExportBtn.addEventListener("click", exportCards);
 
+const IMPORT_MAX_BYTES = 64 * 1024 * 1024;
+
+function beginImport() {
+  elemts.cardsImportInput.value = "";
+  elemts.cardsImportInput.click();
+}
+
+async function importCards(file, overwrite) {
+  if (!overwrite && file.size > IMPORT_MAX_BYTES) {
+    setCardBrowserStatus("Archive is too large (max 64 MB).", "error");
+    return;
+  }
+
+  const button = elemts.cardsImportBtn;
+  button.disabled = true;
+  setCardBrowserStatus(overwrite ? "Replacing existing files…" : `Importing ${file.name}…`);
+
+  const form = new FormData();
+  form.append("archive", file, file.name);
+  if (overwrite) form.append("overwrite", "1");
+
+  try {
+    const response = await fetch("/api/study-cards/import", { method: "POST", body: form });
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 409 && Array.isArray(data.conflicts) && data.conflicts.length) {
+      const listed = data.conflicts.slice(0, 4).join(", ");
+      const more = data.conflicts.length > 4 ? ` and ${data.conflicts.length - 4} more` : "";
+      setCardBrowserStatus("");
+      openConfirm(
+        `${data.conflicts.length} file(s) from ${file.name} already exist: ${listed}${more}. Replace them?`,
+        () => importCards(file, true),
+        { title: "Replace existing files", okLabel: "Replace" }
+      );
+      return;
+    }
+
+    if (!response.ok || data.error) {
+      throw new Error(data.error || `Import failed (${response.status}).`);
+    }
+
+    const parts = [];
+    if (data.cards) parts.push(`${data.cards} card${data.cards === 1 ? "" : "s"}`);
+    if (data.images) parts.push(`${data.images} image${data.images === 1 ? "" : "s"}`);
+    if (data.replaced) parts.push(`${data.replaced} replaced`);
+    setCardBrowserStatus("");
+    setTopbarNote(`Imported ${parts.join(", ") || "nothing"}`, `Imported from ${file.name}`);
+    loadCardBrowser();
+  } catch (error) {
+    setCardBrowserStatus(error.message || "Import failed.", "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+elemts.cardsImportBtn.addEventListener("click", beginImport);
+
+elemts.cardsImportInput.addEventListener("change", () => {
+  const file = elemts.cardsImportInput.files?.[0];
+  if (file) importCards(file, false);
+});
+
+function refreshFolderOptions(folders) {
+  if (!elemts.cardFolders) return;
+  elemts.cardFolders.innerHTML = "";
+  for (const folder of folders) {
+    const option = document.createElement("option");
+    option.value = folder;
+    elemts.cardFolders.appendChild(option);
+  }
+}
+
 async function loadCardBrowser() {
   elemts.cardBrowserList.innerHTML = "";
   setCardBrowserStatus("Loading cards…");
@@ -927,6 +1033,7 @@ async function loadCardBrowser() {
 
 function renderCardBrowser(cards, folders) {
   elemts.cardBrowserList.innerHTML = "";
+  refreshFolderOptions(folders);
   if (!cards.length && !folders.length) {
     setCardBrowserStatus("No markdown cards yet. Save one from the editor.");
     return;
@@ -987,6 +1094,7 @@ async function loadCardIntoEditor(card, item) {
     const response = await fetch(card.url);
     if (!response.ok) throw new Error(`Could not open ${card.name} (${response.status}).`);
     elemts.cardMarkdown.value = await response.text();
+    state.cardCursor = null;
     renderCardPreview();
     state.cardName = card.name;
     elemts.cardFolder.value = card.folder || "";
@@ -1018,12 +1126,183 @@ async function deleteCard(card, item) {
       elemts.cardMarkdown.value = "";
       elemts.cardName.value = "";
       state.cardName = null;
+      state.cardCursor = null;
       renderCardPreview();
     }
     setTopbarNote(`Deleted ${card.name}`);
     loadCardBrowser();
   } catch (error) {
     setCardBrowserStatus(error.message || "Could not delete card.", "error");
+  }
+}
+
+function setImageBrowserStatus(text, kind) {
+  elemts.imageBrowserStatus.hidden = !text;
+  elemts.imageBrowserStatus.textContent = text || "";
+  elemts.imageBrowserStatus.className = `card-browser-status${kind ? ` ${kind}` : ""}`;
+}
+
+async function loadImageBrowser() {
+  elemts.imageBrowserList.innerHTML = "";
+  setImageBrowserStatus("Loading images…");
+  try {
+    const response = await fetch("/api/study-cards/images");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Could not load images (${response.status}).`);
+    renderImageBrowser(Array.isArray(data.images) ? data.images : []);
+  } catch (error) {
+    elemts.imageBrowserList.innerHTML = "";
+    setImageBrowserStatus(error.message || "Could not load images.", "error");
+  }
+}
+
+function renderImageBrowser(images) {
+  elemts.imageBrowserList.innerHTML = "";
+  if (state.selectedImage && !images.some((image) => image.path === state.selectedImage.path)) {
+    state.selectedImage = null;
+  }
+  updateImageActions();
+  if (!images.length) {
+    setImageBrowserStatus("No images in study_cards yet. Add images to a card folder or import a zip.");
+    return;
+  }
+  setImageBrowserStatus("");
+
+  const groups = new Map();
+  for (const image of images) {
+    const key = image.folder || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(image);
+  }
+
+  [...groups.keys()]
+    .sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)))
+    .forEach((folder) => {
+      const group = document.createElement("div");
+      group.className = "card-browser-group";
+
+      const head = document.createElement("div");
+      head.className = "card-browser-folder";
+      head.textContent = folder || "study_cards/";
+      group.appendChild(head);
+
+      groups.get(folder).forEach((image) => {
+        const item = document.createElement("div");
+        item.className = "card-browser-item";
+        item.dataset.path = image.path;
+        item.classList.toggle("active", state.selectedImage?.path === image.path);
+
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "card-browser-open";
+        open.innerHTML =
+          '<span class="card-browser-dot" aria-hidden="true"></span>' +
+          `<span class="card-browser-name">${escapeHtml(image.name)}</span>`;
+        open.addEventListener("click", () => selectImage(image));
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "card-browser-delete";
+        remove.setAttribute("aria-label", `Delete ${image.name}`);
+        remove.innerHTML =
+          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">' +
+          '<path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        remove.addEventListener("click", () => confirmDeleteImage(image));
+
+        item.append(open, remove);
+        group.appendChild(item);
+      });
+
+      elemts.imageBrowserList.appendChild(group);
+    });
+}
+
+function updateImageActions() {
+  const enabled = Boolean(state.selectedImage);
+  elemts.imageInsertBtn.disabled = !enabled;
+  elemts.imagePreviewBtn.disabled = !enabled;
+}
+
+function selectImage(image) {
+  state.selectedImage = image;
+  elemts.imageBrowserList.querySelectorAll(".card-browser-item.active").forEach((entry) => {
+    entry.classList.remove("active");
+  });
+  const item = [...elemts.imageBrowserList.querySelectorAll(".card-browser-item")].find(
+    (entry) => entry.dataset.path === image.path
+  );
+  if (item) item.classList.add("active");
+  updateImageActions();
+}
+
+function previewSelectedImage() {
+  const image = state.selectedImage;
+  if (!image) return;
+  const preview = document.createElement("img");
+  preview.src = image.url;
+  preview.alt = image.name;
+  openLightbox(preview);
+}
+
+function rememberCardCursor() {
+  const textarea = elemts.cardMarkdown;
+  state.cardCursor = {
+    start: textarea.selectionStart ?? 0,
+    end: textarea.selectionEnd ?? 0,
+  };
+}
+
+function insertSelectedImage() {
+  const image = state.selectedImage;
+  if (!image) {
+    setImageBrowserStatus("Select an image to insert.", "error");
+    return;
+  }
+
+  const textarea = elemts.cardMarkdown;
+  const value = textarea.value;
+  const fallback = value.length;
+  let start = state.cardCursor?.start ?? fallback;
+  let end = state.cardCursor?.end ?? fallback;
+  start = Math.max(0, Math.min(start, value.length));
+  end = Math.max(start, Math.min(end, value.length));
+
+  const snippet = `<center><img alt="${escapeHtml(image.name)}" src="${escapeHtml(image.url)}"></center>`;
+  textarea.value = value.slice(0, start) + snippet + value.slice(end);
+
+  const cursor = start + snippet.length;
+  textarea.focus();
+  textarea.setSelectionRange(cursor, cursor);
+  state.cardCursor = { start: cursor, end: cursor };
+  renderCardPreview();
+  setTopbarNote(`Inserted ${image.name}`, "Inserted at the last cursor position in the card");
+}
+
+elemts.imageInsertBtn.addEventListener("click", insertSelectedImage);
+elemts.imagePreviewBtn.addEventListener("click", previewSelectedImage);
+
+function confirmDeleteImage(image) {
+  openConfirm(`Delete "${image.name}"? This cannot be undone.`, () => deleteImage(image), {
+    title: "Delete image",
+    okLabel: "Delete",
+  });
+}
+
+async function deleteImage(image) {
+  try {
+    const response = await fetch("/api/study-card-image", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: image.path }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Delete failed (${response.status}).`);
+    if (state.selectedImage?.path === image.path) state.selectedImage = null;
+    updateImageActions();
+    setTopbarNote(`Deleted ${image.name}`);
+    loadImageBrowser();
+  } catch (error) {
+    setImageBrowserStatus(error.message || "Could not delete image.", "error");
   }
 }
 
@@ -1234,8 +1513,10 @@ elemts.settingsOverlay.addEventListener("click", (event) => {
 
 let confirmAction = null;
 
-function openConfirm(message, onConfirm) {
+function openConfirm(message, onConfirm, options = {}) {
   confirmAction = onConfirm;
+  elemts.confirmTitle.textContent = options.title || "Delete card";
+  elemts.confirmOk.textContent = options.okLabel || "Delete";
   elemts.confirmMessage.textContent = message;
   elemts.confirmOverlay.hidden = false;
   elemts.confirmOk.focus();
@@ -1313,3 +1594,4 @@ elemts.settingsScroll.addEventListener("click", (event) => {
 
 resizePrompt();
 checkHealth();
+updateImageActions();

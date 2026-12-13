@@ -563,10 +563,12 @@ class AppTests(unittest.TestCase):
     def tearDown(self):
         self.app_module.agent.close()
 
-    def test_index_renders_trace_time(self):
+    def test_index_renders_trace_panel(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn('id="traceTime"', response.get_data(as_text=True))
+        html = response.get_data(as_text=True)
+        self.assertIn('id="traceTitle"', html)
+        self.assertNotIn('id="traceTime"', html)
 
     def test_index_renders_image_lightbox(self):
         html = self.client.get("/").get_data(as_text=True)

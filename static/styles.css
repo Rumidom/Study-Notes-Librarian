@@ -940,10 +940,58 @@ button {
   align-items: center;
 }
 
-.trace-time {
+.trace-head-main {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.trace-head .eyebrow[hidden],
+.trace-tabs[hidden] {
+  display: none;
+}
+
+.trace-head:has(.trace-tabs:not([hidden])) {
+  padding: 0;
+  align-items: stretch;
+}
+
+.trace-head:has(.trace-tabs:not([hidden])) .trace-head-main {
+  flex: 1 1 auto;
+  align-items: stretch;
+}
+
+.trace-tabs {
+  align-self: stretch;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.trace-tabs .panel-tab {
+  margin: 0;
+  padding: 11px 20px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.16);
   color: var(--muted-2);
-  font-family: var(--mono);
-  font-size: 10px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.trace-tabs .panel-tab:hover {
+  border-right-color: var(--line-strong);
+  background: rgba(0, 0, 0, 0.26);
+  color: var(--text);
+}
+
+.trace-tabs .panel-tab.active {
+  background: var(--panel-solid);
+  color: var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent-soft);
 }
 
 .trace-scroll {
@@ -974,10 +1022,45 @@ button {
 .card-browser-foot {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 12px;
   padding: 12px 0 16px;
   border-top: 1px solid var(--line);
+}
+
+.card-browser-foot .ghost-btn,
+.card-browser-foot .save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(44, 36, 29, 0.5);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.card-browser-foot .ghost-btn:hover,
+.card-browser-foot .save-btn:hover {
+  transform: none;
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+  box-shadow: none;
+}
+
+.card-browser-foot .ghost-btn:disabled,
+.card-browser-foot .save-btn:disabled {
+  cursor: default;
+  pointer-events: none;
 }
 
 .card-browser-status {
@@ -989,6 +1072,15 @@ button {
 
 .card-browser-group {
   margin-bottom: 14px;
+}
+
+.image-browser-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(214, 192, 168, 0.23) transparent;
 }
 
 .card-browser-folder {
@@ -1848,6 +1940,11 @@ button {
 
   .trace-scroll {
     padding: 14px;
+  }
+
+  .trace-tabs .panel-tab {
+    padding: 9px 13px;
+    font-size: 12px;
   }
 
   .card-editor-folder {

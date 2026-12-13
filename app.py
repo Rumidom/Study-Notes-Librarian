@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import os
 import re
+import shutil
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +32,13 @@ app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
 app.json.ensure_ascii = False
 
 _DEFAULT_THREADS = str(max(1, min(8, (os.cpu_count() or 4) // 2)))
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".avif"}
+IMPORT_SUFFIXES = IMAGE_SUFFIXES | {".md"}
+MAX_IMPORT_BYTES = 64 * 1024 * 1024
+MAX_IMPORT_UNCOMPRESSED_BYTES = 256 * 1024 * 1024
+MAX_IMPORT_ENTRIES = 2000
+IMPORT_PREFIX = "study_cards"
 
 CONFIG_GROUPS = [
     {
@@ -237,6 +245,14 @@ def _apply_live_config() -> None:
     tools.HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", "10"))
 
 
+@app.errorhandler(413)
+def payload_too_large(_error):
+    limit = request.max_content_length
+    if limit:
+        return jsonify({"error": f"Upload is too large (max {max(1, limit // (1024 * 1024))} MB)."}), 413
+    return jsonify({"error": "Upload is too large."}), 413
+
+
 @app.get("/")
 def index():
     return render_template(
@@ -277,6 +293,160 @@ def export_study_cards():
         mimetype="application/zip",
         as_attachment=True,
         download_name=f"study_cards-{stamp}.zip",
+    )
+
+
+def _import_entry_path(info: zipfile.ZipInfo) -> str | None:
+    """Return a safe path inside study_cards for a zip entry, or None to skip it."""
+    name = info.filename
+    if not name or name.endswith("/"):
+        return None
+
+    mode = (info.external_attr >> 16) & 0o170000
+    if mode == 0o120000:
+        raise ValueError("Archive contains a symbolic link.")
+
+    if "\x00" in name or "\\" in name:
+        raise ValueError(f'Archive contains an unsafe path: "{name}".')
+    if name.startswith("/"):
+        raise ValueError(f'Archive contains an absolute path: "{name}".')
+
+    parts = name.split("/")
+    if any(part in {"", ".", ".."} for part in parts) or ":" in parts[0]:
+        raise ValueError(f'Archive contains an unsafe path: "{name}".')
+
+    # Skip hidden files and macOS resource-fork folders (.DS_Store, __MACOSX/).
+    if any(part.startswith(".") or part == "__MACOSX" for part in parts):
+        return None
+
+    # Archives made with the export button wrap everything in study_cards/.
+    if len(parts) > 1 and parts[0] == IMPORT_PREFIX:
+        parts = parts[1:]
+
+    suffix = Path(parts[-1]).suffix.lower()
+    if suffix not in IMPORT_SUFFIXES:
+        raise ValueError(
+            f'Archive contains "{name}", which is not a .md card or an image.'
+        )
+
+    relative = "/".join(parts)
+    if len(relative) > 300:
+        raise ValueError(f'Archive contains an overly long path: "{name}".')
+    return relative
+
+
+def _plan_import(bundle: zipfile.ZipFile) -> tuple[list[tuple[zipfile.ZipInfo, str]], int]:
+    entries: list[tuple[zipfile.ZipInfo, str]] = []
+    seen: set[str] = set()
+    skipped = 0
+    for info in bundle.infolist():
+        relative = _import_entry_path(info)
+        if relative is None:
+            if not info.filename.endswith("/"):
+                skipped += 1
+            continue
+        if relative in seen:
+            raise ValueError(f'Archive contains "{relative}" more than once.')
+        seen.add(relative)
+        entries.append((info, relative))
+    return entries, skipped
+
+
+@app.post("/api/study-cards/import")
+def import_study_cards():
+    # Uploads are much larger than the JSON API payloads, so raise the cap for this route only.
+    try:
+        request.max_content_length = MAX_IMPORT_BYTES
+    except AttributeError:  # Flask < 3.1 cannot override the limit per request
+        pass
+
+    upload = request.files.get("archive")
+    if upload is None or not upload.filename:
+        return jsonify({"error": "Choose a .zip file to import."}), 400
+    if not upload.filename.lower().endswith(".zip"):
+        return jsonify({"error": "Only .zip archives can be imported."}), 400
+
+    overwrite = request.form.get("overwrite", "").strip().lower() in {"1", "true", "yes", "on"}
+
+    data = upload.read()
+    if not data:
+        return jsonify({"error": "The archive is empty."}), 400
+
+    try:
+        bundle = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        return jsonify({"error": "That file is not a valid .zip archive."}), 400
+
+    with bundle:
+        infos = bundle.infolist()
+        if len(infos) > MAX_IMPORT_ENTRIES:
+            return (
+                jsonify({"error": f"Archive has too many files (max {MAX_IMPORT_ENTRIES})."}),
+                400,
+            )
+        if sum(info.file_size for info in infos) > MAX_IMPORT_UNCOMPRESSED_BYTES:
+            return jsonify({"error": "Archive is too large once unpacked (max 256 MB)."}), 400
+
+        try:
+            entries, skipped = _plan_import(bundle)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+
+        if not entries:
+            return jsonify({"error": "The archive has no .md cards or images to import."}), 400
+
+        root = tools.STUDY_CARDS_DIR.resolve()
+        try:
+            root.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            return jsonify({"error": f"Could not create study_cards folder: {exc}"}), 500
+
+        conflicts = sorted(relative for _, relative in entries if (root / relative).exists())
+        if conflicts and not overwrite:
+            return (
+                jsonify(
+                    {
+                        "error": f"{len(conflicts)} file(s) already exist in study_cards.",
+                        "conflicts": conflicts,
+                    }
+                ),
+                409,
+            )
+
+        created: list[Path] = []
+        cards = images = replaced = 0
+        try:
+            for info, relative in entries:
+                destination = (root / relative).resolve()
+                destination.relative_to(root)
+                existed = destination.exists()
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with bundle.open(info) as source, destination.open("wb") as target:
+                    shutil.copyfileobj(source, target)
+                if not existed:
+                    created.append(destination)
+                if destination.suffix.lower() == ".md":
+                    cards += 1
+                else:
+                    images += 1
+                if existed:
+                    replaced += 1
+        except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
+            for path in created:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+            return jsonify({"error": f"Could not import cards: {exc}"}), 500
+
+    return jsonify(
+        {
+            "ok": True,
+            "cards": cards,
+            "images": images,
+            "replaced": replaced,
+            "skipped": skipped,
+        }
     )
 
 
@@ -341,6 +511,34 @@ def list_study_cards():
         pass
     cards.sort(key=lambda card: card["path"].lower())
     return jsonify({"cards": cards, "folders": _card_folders()})
+
+
+@app.get("/api/study-cards/images")
+def list_study_card_images():
+    root = tools.STUDY_CARDS_DIR
+    images = []
+    try:
+        if root.is_dir():
+            for path in root.rglob("*"):
+                if not path.is_file() or path.suffix.lower() not in IMAGE_SUFFIXES:
+                    continue
+                relative = path.relative_to(root)
+                if any(part.startswith(".") for part in relative.parts):
+                    continue
+                rel = relative.as_posix()
+                folder = relative.parent.as_posix()
+                images.append(
+                    {
+                        "name": path.name,
+                        "folder": "" if folder == "." else folder,
+                        "path": rel,
+                        "url": f"/study_cards/{quote(rel)}",
+                    }
+                )
+    except OSError:
+        pass
+    images.sort(key=lambda image: image["path"].lower())
+    return jsonify({"images": images})
 
 
 @app.post("/api/study-card")
@@ -420,6 +618,32 @@ def delete_study_card():
         target.unlink()
     except OSError as exc:
         return jsonify({"error": f"Could not delete card: {exc}"}), 500
+
+    return jsonify({"ok": True})
+
+
+@app.delete("/api/study-card-image")
+def delete_study_card_image():
+    payload = request.get_json(silent=True) or {}
+    relative = payload.get("path")
+
+    if not isinstance(relative, str) or not relative.strip():
+        return jsonify({"error": "Image path is required."}), 400
+
+    root = tools.STUDY_CARDS_DIR.resolve()
+    try:
+        target = (root / relative).resolve()
+        target.relative_to(root)
+    except (OSError, ValueError):
+        return jsonify({"error": "Invalid image path."}), 400
+
+    if target.suffix.lower() not in IMAGE_SUFFIXES or not target.is_file():
+        return jsonify({"error": "Image not found."}), 404
+
+    try:
+        target.unlink()
+    except OSError as exc:
+        return jsonify({"error": f"Could not delete image: {exc}"}), 500
 
     return jsonify({"ok": True})
 

@@ -131,10 +131,13 @@
 
       <aside class="panel trace-panel" aria-label="Agent trace">
         <div class="panel-head trace-head">
-          <div>
+          <div class="trace-head-main">
             <span class="eyebrow" id="traceTitle">Agent Trace</span>
+            <div class="panel-tabs trace-tabs" id="browserTabs" role="tablist" aria-label="Study card browsers" hidden>
+              <button class="panel-tab active" id="tabCardBrowser" type="button" role="tab" aria-selected="true" aria-controls="cardBrowserPanel">Card Browser</button>
+              <button class="panel-tab" id="tabImageBrowser" type="button" role="tab" aria-selected="false" aria-controls="imageBrowserPanel">Image Browser</button>
+            </div>
           </div>
-          <span class="trace-time" id="traceTime">—</span>
         </div>
 
         <div class="trace-scroll" id="traceScroll">
@@ -159,11 +162,22 @@
           </div>
         </div>
 
-        <div class="card-browser-panel" id="cardBrowserPanel" hidden>
+        <div class="card-browser-panel" id="cardBrowserPanel" role="tabpanel" aria-labelledby="tabCardBrowser" hidden>
           <p class="card-browser-status" id="cardBrowserStatus">Loading cards…</p>
           <div class="card-browser-list" id="cardBrowserList"></div>
           <footer class="card-browser-foot">
-            <button class="save-btn" id="cardsExportBtn" type="button">Export cards</button>
+            <button class="ghost-btn" id="cardsImportBtn" type="button">Import cards archive</button>
+            <input id="cardsImportInput" type="file" accept=".zip,application/zip" hidden>
+            <button class="save-btn" id="cardsExportBtn" type="button">Export cards archive</button>
+          </footer>
+        </div>
+
+        <div class="card-browser-panel image-browser-panel" id="imageBrowserPanel" role="tabpanel" aria-labelledby="tabImageBrowser" hidden>
+          <p class="card-browser-status" id="imageBrowserStatus">Loading images…</p>
+          <div class="image-browser-list" id="imageBrowserList"></div>
+          <footer class="card-browser-foot">
+            <button class="ghost-btn" id="imageInsertBtn" type="button" disabled>Insert image</button>
+            <button class="ghost-btn" id="imagePreviewBtn" type="button" disabled>Preview image</button>
           </footer>
         </div>
       </aside>
