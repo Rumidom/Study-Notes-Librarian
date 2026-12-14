@@ -284,7 +284,10 @@ CARD_RELEVANCE_SYSTEM = (
     "Decide whether the markdown text answers the user's question or contains the "
     "information the user is after. "
     "Call card_is_relevant with relevant=true only when the text contains the "
-    "information requested.  relevant=false otherwise."
+    "information requested.  relevant=false otherwise. "
+    # The chat template tells the model it may answer in prose instead of calling
+    # a tool; for a 2B model that wins often enough to return no decision.
+    "Reply by calling the function only. Never answer in prose."
 )
 
 CARDS_RELEVANCE_TOOL = {
@@ -325,7 +328,8 @@ CARDS_RELEVANCE_SYSTEM = (
     "Check every numbered study card against the user's question. "
     "Call cards_relevance with exactly one result per card, using the card's number. "
     "Set relevant=true only when that card contains the information requested; "
-    "relevant=false otherwise. Never skip a card or return duplicate numbers."
+    "relevant=false otherwise. Never skip a card or return duplicate numbers. "
+    "Reply by calling the function only. Never answer in prose."
 )
 
 MAX_RELEVANCE_BATCH = 5
@@ -598,11 +602,14 @@ class Agent:
                 "temperature": 0.1,
                 "top_p": 0.9,
                 "repeat_penalty": 1.05,
-                "max_tokens": 128,
+                "max_tokens": 64,
                 "stream": False,
                 # MiniCPM otherwise spends hundreds of tokens thinking before
                 # emitting the tool call; relevance is a one-bit decision.
-                "chat_template_kwargs": {"enable_thinking": False},
+                # "terse" is the Sharp template's brevity block: with thinking
+                # off it becomes "Answer directly and concisely", which invites
+                # a prose answer instead of the tool call.
+                "chat_template_kwargs": {"enable_thinking": False, "terse": False},
             }
             response = requests.post(
                 f"{self.server_url}/v1/chat/completions",
@@ -673,10 +680,11 @@ class Agent:
                 "temperature": 0.1,
                 "top_p": 0.9,
                 "repeat_penalty": 1.05,
-                "max_tokens": 256,
+                "max_tokens": 96,
                 "stream": False,
-                # Match the single-card check: no thinking before the tool call.
-                "chat_template_kwargs": {"enable_thinking": False},
+                # Match the single-card check: no thinking, and no "answer
+                # directly" nudge from the Sharp template's terse block.
+                "chat_template_kwargs": {"enable_thinking": False, "terse": False},
             }
             response = requests.post(
                 f"{self.server_url}/v1/chat/completions",
