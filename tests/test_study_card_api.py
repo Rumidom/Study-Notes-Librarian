@@ -59,6 +59,33 @@ class ListAndDeleteTests(StudyCardApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse((self.root / "sub" / "Deep Card.md").exists())
 
+    def test_removes_empty_folder_after_last_card_deleted(self):
+        self.write_card("Topic/Only.md")
+
+        response = self.delete({"path": "Topic/Only.md"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse((self.root / "Topic").exists())
+
+    def test_keeps_folder_when_other_files_remain(self):
+        self.write_card("Topic/One.md")
+        self.write_card("Topic/Two.md")
+
+        response = self.delete({"path": "Topic/One.md"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue((self.root / "Topic").is_dir())
+        self.assertTrue((self.root / "Topic" / "Two.md").exists())
+
+    def test_keeps_folder_when_subfolder_remains(self):
+        self.write_card("Topic/Only.md")
+        (self.root / "Topic" / "images").mkdir(parents=True, exist_ok=True)
+
+        response = self.delete({"path": "Topic/Only.md"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue((self.root / "Topic").is_dir())
+
 
 class DeleteValidationTests(StudyCardApiTestCase):
     def test_rejects_missing_path(self):
@@ -83,6 +110,124 @@ class DeleteValidationTests(StudyCardApiTestCase):
 
     def test_reports_missing_card(self):
         self.assertEqual(self.delete({"path": "Missing.md"}).status_code, 404)
+
+
+class UploadImageTests(StudyCardApiTestCase):
+    def upload(self, name="photo.png", data=b"\x89PNG\r\n", folder=""):
+        return self.client.post(
+            "/api/study-card-image",
+            data={"folder": folder, "file": (io.BytesIO(data), name)},
+            content_type="multipart/form-data",
+        )
+
+    def test_uploads_to_root_images_folder(self):
+        response = self.upload(name="photo.png", data=b"img", folder="")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(
+            body["image"],
+            {
+                "name": "photo.png",
+                "folder": "images",
+                "path": "images/photo.png",
+                "url": "/study_cards/images/photo.png",
+            },
+        )
+        self.assertEqual((self.root / "images" / "photo.png").read_bytes(), b"img")
+
+    def test_uploads_to_nested_card_folder_images(self):
+        self.write_card("Topic/Card.md")
+
+        response = self.upload(name="diagram.jpg", data=b"jpg", folder="Topic")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual(body["image"]["folder"], "Topic/images")
+        self.assertEqual(body["image"]["path"], "Topic/images/diagram.jpg")
+        self.assertTrue((self.root / "Topic" / "images" / "diagram.jpg").is_file())
+
+    def test_creates_images_directory(self):
+        self.write_card("Topic/Card.md")
+        self.assertFalse((self.root / "Topic" / "images").exists())
+
+        response = self.upload(name="pic.webp", data=b"webp", folder="Topic")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue((self.root / "Topic" / "images").is_dir())
+
+    def test_deduplicates_names(self):
+        (self.root / "images").mkdir(parents=True)
+        (self.root / "images" / "photo.png").write_bytes(b"old")
+
+        response = self.upload(name="photo.png", data=b"new", folder="")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual(body["image"]["name"], "photo-2.png")
+        self.assertEqual(body["image"]["path"], "images/photo-2.png")
+        self.assertEqual((self.root / "images" / "photo.png").read_bytes(), b"old")
+        self.assertEqual((self.root / "images" / "photo-2.png").read_bytes(), b"new")
+
+    def test_sanitizes_filename(self):
+        response = self.upload(name="../evil name$.png", data=b"img", folder="")
+
+        self.assertEqual(response.status_code, 200)
+        name = response.get_json()["image"]["name"]
+        self.assertTrue(name.lower().endswith(".png"))
+        self.assertNotIn("/", name)
+        self.assertNotIn("\\", name)
+        self.assertNotIn("..", name)
+        self.assertTrue((self.root / "images" / name).is_file())
+
+    def test_rejects_missing_folder(self):
+        response = self.upload(name="photo.png", data=b"img", folder="Nope")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse((self.root / "Nope").exists())
+
+    def test_rejects_path_traversal_folder(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        response = self.upload(name="photo.png", data=b"img", folder="../outside")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse((outside / "images").exists())
+
+    def test_rejects_absolute_folder(self):
+        response = self.upload(name="photo.png", data=b"img", folder="/tmp")
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_rejects_unsupported_type(self):
+        response = self.upload(name="notes.txt", data=b"hello", folder="")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Unsupported image type", response.get_json()["error"])
+
+    def test_rejects_empty_image(self):
+        response = self.upload(name="photo.png", data=b"", folder="")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("empty", response.get_json()["error"].lower())
+
+    def test_rejects_missing_file(self):
+        response = self.client.post(
+            "/api/study-card-image",
+            data={"folder": ""},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_rejects_oversized_image(self):
+        # Use the app's configured cap to avoid depending on the exact constant.
+        too_big = b"x" * (app_module.MAX_IMAGE_BYTES + 1)
+        response = self.upload(name="big.png", data=too_big, folder="")
+
+        self.assertEqual(response.status_code, 413)
+        self.assertFalse((self.root / "images" / "big.png").exists())
 
 
 class ExportTests(StudyCardApiTestCase):
@@ -279,6 +424,38 @@ class ImageListTests(StudyCardApiTestCase):
         self.assertEqual(response.get_json()["images"], [])
 
 
+class SaveCardTests(StudyCardApiTestCase):
+    def save(self, content="# Card\n", name="Note.md", folder=""):
+        return self.client.post(
+            "/api/study-card",
+            json={"content": content, "name": name, "folder": folder},
+        )
+
+    def test_creates_missing_folder_when_saving(self):
+        response = self.save(content="# Hi\n", name="Note.md", folder="New Folder")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["name"], "Note.md")
+        self.assertTrue((self.root / "New Folder" / "Note.md").is_file())
+        self.assertEqual(
+            (self.root / "New Folder" / "Note.md").read_text(encoding="utf-8"),
+            "# Hi\n",
+        )
+
+    def test_creates_nested_missing_folder_when_saving(self):
+        response = self.save(content="# Nested\n", name="Deep.md", folder="A/B")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue((self.root / "A" / "B" / "Deep.md").is_file())
+
+    def test_rejects_invalid_folder(self):
+        response = self.save(content="# Hi\n", name="Note.md", folder="../outside")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse((self.root.parent / "outside").exists())
+
+
 class DeleteImageTests(StudyCardApiTestCase):
     def delete_image(self, payload):
         return self.client.delete("/api/study-card-image", json=payload)
@@ -293,6 +470,41 @@ class DeleteImageTests(StudyCardApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.get_json()["ok"])
         self.assertFalse(path.exists())
+
+    def test_removes_empty_images_and_parent_folder_when_no_cards_remain(self):
+        path = self.root / "Topic" / "images" / "a.png"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"png")
+
+        response = self.delete_image({"path": "Topic/images/a.png"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse((self.root / "Topic" / "images").exists())
+        self.assertFalse((self.root / "Topic").exists())
+
+    def test_removes_empty_images_folder_but_keeps_parent_with_cards(self):
+        path = self.root / "Topic" / "images" / "a.png"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"png")
+        self.write_card("Topic/Card.md")
+
+        response = self.delete_image({"path": "Topic/images/a.png"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse((self.root / "Topic" / "images").exists())
+        self.assertTrue((self.root / "Topic").is_dir())
+        self.assertTrue((self.root / "Topic" / "Card.md").is_file())
+
+    def test_removes_empty_root_images_folder(self):
+        path = self.root / "images" / "a.png"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"png")
+
+        response = self.delete_image({"path": "images/a.png"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse((self.root / "images").exists())
+        self.assertTrue(self.root.is_dir())
 
     def test_rejects_missing_path(self):
         self.assertEqual(self.delete_image({}).status_code, 400)

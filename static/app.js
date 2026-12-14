@@ -26,6 +26,8 @@ const elemts = {
   imageBrowserList: document.getElementById("imageBrowserList"),
   imageInsertBtn: document.getElementById("imageInsertBtn"),
   imagePreviewBtn: document.getElementById("imagePreviewBtn"),
+  imageUploadBtn: document.getElementById("imageUploadBtn"),
+  imageUploadInput: document.getElementById("imageUploadInput"),
   prompt: document.getElementById("prompt"),
   composer: document.getElementById("composer"),
   sendBtn: document.getElementById("sendBtn"),
@@ -1244,6 +1246,38 @@ function previewSelectedImage() {
   openLightbox(preview);
 }
 
+async function uploadImage(file) {
+  if (!file) return;
+  const folder = elemts.cardFolder.value.trim();
+  const target = folder ? `study_cards/${folder}/images/` : "study_cards/images/";
+
+  elemts.imageUploadBtn.disabled = true;
+  setImageBrowserStatus(`Uploading ${file.name} to ${target}…`);
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("folder", folder);
+
+    const response = await fetch("/api/study-card-image", { method: "POST", body: form });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Upload failed (${response.status}).`);
+
+    await loadImageBrowser();
+    if (data.image) {
+      selectImage(data.image);
+      setTopbarNote(`Uploaded ${data.image.name}`, `Saved to ${target}`);
+      setImageBrowserStatus(`Uploaded ${data.image.name} to ${target}`);
+    } else {
+      setImageBrowserStatus(`Uploaded ${file.name} to ${target}`);
+    }
+  } catch (error) {
+    setImageBrowserStatus(error.message || "Could not upload image.", "error");
+  } finally {
+    elemts.imageUploadBtn.disabled = false;
+    elemts.imageUploadInput.value = "";
+  }
+}
+
 function rememberCardCursor() {
   const textarea = elemts.cardMarkdown;
   state.cardCursor = {
@@ -1280,6 +1314,11 @@ function insertSelectedImage() {
 
 elemts.imageInsertBtn.addEventListener("click", insertSelectedImage);
 elemts.imagePreviewBtn.addEventListener("click", previewSelectedImage);
+elemts.imageUploadBtn.addEventListener("click", () => elemts.imageUploadInput.click());
+elemts.imageUploadInput.addEventListener("change", () => {
+  const [file] = elemts.imageUploadInput.files || [];
+  if (file) uploadImage(file);
+});
 
 function confirmDeleteImage(image) {
   openConfirm(`Delete "${image.name}"? This cannot be undone.`, () => deleteImage(image), {

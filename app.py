@@ -17,6 +17,7 @@ except ImportError:
     set_key = None
 
 from flask import Flask, jsonify, render_template, request, send_file, send_from_directory
+from werkzeug.utils import secure_filename
 
 import tools
 from agent import Agent
@@ -38,6 +39,7 @@ IMPORT_SUFFIXES = IMAGE_SUFFIXES | {".md"}
 MAX_IMPORT_BYTES = 64 * 1024 * 1024
 MAX_IMPORT_UNCOMPRESSED_BYTES = 256 * 1024 * 1024
 MAX_IMPORT_ENTRIES = 2000
+MAX_IMAGE_BYTES = 16 * 1024 * 1024
 IMPORT_PREFIX = "study_cards"
 
 # Chat history is client-supplied, so validate and bound it before handing it to
@@ -576,8 +578,6 @@ def save_study_card():
             target_dir.relative_to(root.resolve())
         except (OSError, ValueError):
             return jsonify({"error": "Invalid card folder."}), 400
-        if not target_dir.is_dir():
-            return jsonify({"error": f"Card folder '{folder}' does not exist."}), 404
     else:
         target_dir = root
 
@@ -622,10 +622,102 @@ def delete_study_card():
 
     try:
         target.unlink()
+        _cleanup_empty_dirs(target.parent, root)
     except OSError as exc:
         return jsonify({"error": f"Could not delete card: {exc}"}), 500
 
     return jsonify({"ok": True})
+
+
+def _unique_image_path(directory: Path, stem: str, suffix: str) -> Path:
+    path = directory / f"{stem}{suffix}"
+    counter = 2
+    while path.exists():
+        path = directory / f"{stem}-{counter}{suffix}"
+        counter += 1
+    return path
+
+
+def _cleanup_empty_dirs(start: Path, root: Path) -> None:
+    """Remove empty directories from start upward, stopping at root."""
+    root = root.resolve()
+    current = start.resolve()
+    while current != root:
+        try:
+            current.relative_to(root)
+        except ValueError:
+            return
+        try:
+            current.rmdir()
+        except OSError:
+            return
+        current = current.parent
+
+
+@app.post("/api/study-card-image")
+def upload_study_card_image():
+    # Images can be larger than the default JSON API limit; cap this route only.
+    try:
+        request.max_content_length = MAX_IMAGE_BYTES
+    except AttributeError:  # Flask < 3.1 cannot override per request
+        pass
+
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return jsonify({"error": "Choose an image file to upload."}), 400
+
+    suffix = Path(upload.filename).suffix.lower()
+    if suffix not in IMAGE_SUFFIXES:
+        allowed = ", ".join(sorted(IMAGE_SUFFIXES))
+        return jsonify({"error": f"Unsupported image type. Use one of: {allowed}."}), 400
+
+    folder = (request.form.get("folder") or "").strip()
+    root = tools.STUDY_CARDS_DIR.resolve()
+
+    if folder:
+        if Path(folder).is_absolute() or "\x00" in folder:
+            return jsonify({"error": "Invalid image folder."}), 400
+        try:
+            card_dir = (root / folder).resolve()
+            card_dir.relative_to(root)
+        except (OSError, ValueError):
+            return jsonify({"error": "Invalid image folder."}), 400
+        if not card_dir.is_dir():
+            return jsonify({"error": f"Folder '{folder}' does not exist."}), 404
+        target_dir = card_dir / "images"
+    else:
+        card_dir = root
+        target_dir = root / "images"
+
+    data = upload.read()
+    if not data:
+        return jsonify({"error": "The image is empty."}), 400
+    if len(data) > MAX_IMAGE_BYTES:
+        return jsonify(
+            {"error": f"Image is too large (max {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."}
+        ), 413
+
+    stem = secure_filename(Path(upload.filename).stem)[:100] or "image"
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        path = _unique_image_path(target_dir, stem, suffix)
+        path.write_bytes(data)
+        relative = path.relative_to(root).as_posix()
+    except (OSError, ValueError) as exc:
+        return jsonify({"error": f"Could not save image: {exc}"}), 500
+
+    parent = path.parent.relative_to(root).as_posix()
+    return jsonify(
+        {
+            "ok": True,
+            "image": {
+                "name": path.name,
+                "folder": "" if parent == "." else parent,
+                "path": relative,
+                "url": f"/study_cards/{quote(relative)}",
+            },
+        }
+    )
 
 
 @app.delete("/api/study-card-image")
@@ -648,6 +740,7 @@ def delete_study_card_image():
 
     try:
         target.unlink()
+        _cleanup_empty_dirs(target.parent, root)
     except OSError as exc:
         return jsonify({"error": f"Could not delete image: {exc}"}), 500
 
