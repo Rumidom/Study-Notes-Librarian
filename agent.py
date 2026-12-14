@@ -287,6 +287,51 @@ CARD_RELEVANCE_SYSTEM = (
     "information requested.  relevant=false otherwise."
 )
 
+CARDS_RELEVANCE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "cards_relevance",
+        "description": "Report whether each numbered study card answers the user's question.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "card": {
+                                "type": "integer",
+                                "description": "1-based number of the card being judged.",
+                            },
+                            "relevant": {
+                                "type": "boolean",
+                                "description": (
+                                    "true only when this card answers the question or "
+                                    "contains the requested information; false otherwise."
+                                ),
+                            },
+                        },
+                        "required": ["card", "relevant"],
+                    },
+                }
+            },
+            "required": ["results"],
+        },
+    },
+}
+
+CARDS_RELEVANCE_SYSTEM = (
+    "Check every numbered study card against the user's question. "
+    "Call cards_relevance with exactly one result per card, using the card's number. "
+    "Set relevant=true only when that card contains the information requested; "
+    "relevant=false otherwise. Never skip a card or return duplicate numbers."
+)
+
+MAX_RELEVANCE_BATCH = 5
+MAX_RELEVANCE_CARD_CHARS = 4000
+MAX_RELEVANCE_TOTAL_CHARS = 16000
+
 
 def _step(kind, label, detail, status="done") -> dict:
     return {"kind": kind, "label": label, "detail": detail, "status": status}
@@ -544,7 +589,7 @@ class Agent:
                         "role": "user",
                         "content": (
                             f"Question: {message[:400]}\n\n"
-                            f"Markdown text ({hit.title}):\n{card_text[:3000]}"
+                            f"Markdown text ({hit.title}):\n{card_text[:MAX_RELEVANCE_CARD_CHARS]}"
                         ),
                     },
                 ],
@@ -582,6 +627,205 @@ class Agent:
             raise
         except Exception as exc:
             raise LLMError(f"{self.model_name} card relevance check failed: {exc}") from exc
+
+    def check_cards_relevance(self, message, hits) -> list[bool | None]:
+        """Judge cards in batches, returning decisions aligned with the input order."""
+        hits = list(hits)
+        decisions: list[bool | None] = []
+        for start in range(0, len(hits), MAX_RELEVANCE_BATCH):
+            decisions.extend(
+                self._check_cards_relevance_batch(
+                    message, hits[start : start + MAX_RELEVANCE_BATCH]
+                )
+            )
+        return decisions
+
+    def _check_cards_relevance_batch(self, message, hits) -> list[bool | None]:
+        hits = list(hits)
+        if not hits:
+            return []
+        if len(hits) == 1:
+            return [self.check_card_relevance(message, hits[0])]
+
+        cards = [
+            (hit.title, (hit.content or hit.snippet or "").strip()) for hit in hits
+        ]
+        per_card_chars = min(
+            MAX_RELEVANCE_CARD_CHARS, MAX_RELEVANCE_TOTAL_CHARS // len(cards)
+        )
+
+        def call():
+            card_blocks = "\n\n".join(
+                f"Card {index} ({title}):\n{text[:per_card_chars]}"
+                for index, (title, text) in enumerate(cards, 1)
+            )
+            payload = {
+                "model": self.model_name,
+                "messages": [
+                    {"role": "system", "content": CARDS_RELEVANCE_SYSTEM},
+                    {
+                        "role": "user",
+                        "content": f"Question: {message[:400]}\n\n{card_blocks}",
+                    },
+                ],
+                "tools": [CARDS_RELEVANCE_TOOL],
+                "tool_choice": "required",
+                "temperature": 0.1,
+                "top_p": 0.9,
+                "repeat_penalty": 1.05,
+                "max_tokens": 256,
+                "stream": False,
+                # Match the single-card check: no thinking before the tool call.
+                "chat_template_kwargs": {"enable_thinking": False},
+            }
+            response = requests.post(
+                f"{self.server_url}/v1/chat/completions",
+                json=payload,
+                timeout=(5, 120),
+            )
+            if response.status_code >= 400:
+                return [None] * len(cards)
+
+            choices = response.json().get("choices") or []
+            if not choices:
+                return [None] * len(cards)
+            message_data = choices[0].get("message") or {}
+            tool_calls = message_data.get("tool_calls") or []
+            if tool_calls:
+                decisions = self._batch_relevance_from_tool_call(tool_calls[0], len(cards))
+            else:
+                decisions = self._batch_relevance_from_text(
+                    message_data.get("content"), len(cards)
+                )
+
+            # Keep the single-card behavior for empty candidates.
+            for index, (_, text) in enumerate(cards):
+                if not text:
+                    decisions[index] = False
+            return decisions
+
+        try:
+            return self._with_server(call)
+        except LLMError:
+            raise
+        except Exception as exc:
+            raise LLMError(f"{self.model_name} card relevance check failed: {exc}") from exc
+
+    @staticmethod
+    def _batch_relevance_from_tool_call(tool_call, count) -> list[bool | None]:
+        try:
+            function = tool_call["function"]
+        except (KeyError, TypeError):
+            return [None] * count
+        if not isinstance(function, dict):
+            return [None] * count
+
+        arguments = function.get("arguments")
+        if isinstance(arguments, str):
+            arguments = TOOL_MARKUP_RE.sub(" ", arguments)
+            try:
+                arguments = json.loads(arguments)
+            except ValueError:
+                return Agent._batch_relevance_from_text(arguments, count)
+        return Agent._batch_relevance_from_arguments(arguments, count)
+
+    @staticmethod
+    def _batch_relevance_from_arguments(arguments, count) -> list[bool | None]:
+        decisions = [None] * count
+        if not isinstance(arguments, (dict, list)):
+            return decisions
+
+        items = arguments
+        if isinstance(arguments, dict):
+            for key in ("results", "cards", "relevance", "decisions", "matches"):
+                value = arguments.get(key)
+                if isinstance(value, list):
+                    items = value
+                    break
+            else:
+                # Also accept {"1": true, "2": false}.
+                mapped = [
+                    {"card": key, "relevant": value}
+                    for key, value in arguments.items()
+                    if str(key).strip().isdigit()
+                ]
+                if not mapped:
+                    return decisions
+                items = mapped
+
+        if isinstance(items, list) and items and all(
+            isinstance(value, bool) for value in items
+        ):
+            items = [
+                {"card": index + 1, "relevant": value}
+                for index, value in enumerate(items)
+            ]
+
+        entries: list[tuple[int, bool]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            index = next(
+                (
+                    item[key]
+                    for key in ("card", "index", "card_index", "number", "id")
+                    if key in item
+                ),
+                None,
+            )
+            relevant = next(
+                (
+                    _as_bool(item[key])
+                    for key in ("relevant", "is_relevant", "answers_question", "answers", "match")
+                    if key in item
+                ),
+                None,
+            )
+            if relevant is None:
+                continue
+            try:
+                number = int(index)
+            except (TypeError, ValueError):
+                continue
+            entries.append((number, relevant))
+
+        if not entries:
+            return decisions
+
+        zero_based = any(number == 0 for number, _ in entries)
+        for number, relevant in entries:
+            position = number - (0 if zero_based else 1)
+            if 0 <= position < count:
+                decisions[position] = relevant
+        return decisions
+
+    @staticmethod
+    def _batch_relevance_from_text(text, count) -> list[bool | None]:
+        text = clean_model_text(str(text or ""))
+        text = TOOL_MARKUP_RE.sub(" ", text).strip()
+
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, (dict, list)):
+            return Agent._batch_relevance_from_arguments(parsed, count)
+
+        decisions = [None] * count
+        matches = re.findall(
+            r"(?:card\s*)?(\d+)\s*[:=]\s*(true|false|yes|no)",
+            text,
+            re.IGNORECASE,
+        )
+        if not matches:
+            return decisions
+
+        zero_based = any(int(number) == 0 for number, _ in matches)
+        for number, value in matches:
+            position = int(number) - (0 if zero_based else 1)
+            if 0 <= position < count:
+                decisions[position] = _as_bool(value)
+        return decisions
 
     @staticmethod
     def _relevance_from_tool_call(tool_call) -> bool | None:
@@ -628,22 +872,24 @@ class Agent:
     def _filter_relevant_cards(self, message, cards) -> tuple[list, list]:
         """Drop cards the model says do not answer the question; keep rank order."""
         remaining = list(cards)
+        if not remaining:
+            return [], []
+
+        try:
+            decisions = list(self.check_cards_relevance(message, remaining))
+        except LLMError:
+            decisions = []
+        decisions.extend([None] * (len(remaining) - len(decisions)))
+
         kept: list = []
         rejected: list = []
-
-        while remaining:
-            hit = remaining.pop(0)
-            try:
-                relevant = self.check_card_relevance(message, hit)
-            except LLMError:
-                relevant = None
-
+        for position, (hit, relevant) in enumerate(zip(remaining, decisions)):
             if relevant is False:
                 rejected.append(hit)
                 continue
 
             kept.append(hit)
-            kept.extend(remaining)
+            kept.extend(remaining[position + 1 :])
             break
 
         return kept, rejected

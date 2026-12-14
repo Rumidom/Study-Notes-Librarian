@@ -144,7 +144,7 @@ CONFIG_GROUPS = [
                 "key": "N_CTX",
                 "label": "Context window",
                 "type": "int",
-                "default": "6144",
+                "default": "16384",
                 "min": 512,
                 "max": 32768,
                 "hint": "Total context tokens available to the model.",

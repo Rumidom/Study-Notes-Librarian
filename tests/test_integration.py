@@ -271,7 +271,9 @@ class CardRelevanceTests(unittest.TestCase):
             tools.SearchHit(title="A", url="/a", snippet="", engine="study_cards"),
             tools.SearchHit(title="B", url="/b", snippet="", engine="study_cards"),
         ]
-        agent.check_card_relevance = lambda message, hit: hit.title != "A"
+        agent.check_cards_relevance = lambda message, hits: [
+            hit.title != "A" for hit in hits
+        ]
 
         kept, rejected = agent._filter_relevant_cards("q", cards)
 
@@ -284,7 +286,7 @@ class CardRelevanceTests(unittest.TestCase):
             tools.SearchHit(title="A", url="/a", snippet="", engine="study_cards"),
             tools.SearchHit(title="B", url="/b", snippet="", engine="study_cards"),
         ]
-        agent.check_card_relevance = lambda message, hit: False
+        agent.check_cards_relevance = lambda message, hits: [False for _ in hits]
 
         kept, rejected = agent._filter_relevant_cards("q", cards)
 
@@ -296,12 +298,75 @@ class CardRelevanceTests(unittest.TestCase):
         cards = [
             tools.SearchHit(title="A", url="/a", snippet="", engine="study_cards"),
         ]
-        agent.check_card_relevance = lambda message, hit: None
+        agent.check_cards_relevance = lambda message, hits: [None for _ in hits]
 
         kept, rejected = agent._filter_relevant_cards("q", cards)
 
         self.assertEqual([hit.title for hit in kept], ["A"])
         self.assertEqual(rejected, [])
+
+    def test_all_cards_are_judged_in_one_batch(self):
+        agent = Agent()
+        cards = [
+            tools.SearchHit(title=name, url=f"/{name}", snippet="", engine="study_cards")
+            for name in "ABCD"
+        ]
+        calls = []
+
+        def fake(message, hits):
+            calls.append([hit.title for hit in hits])
+            return [hit.title == "C" for hit in hits]
+
+        agent.check_cards_relevance = fake
+
+        kept, rejected = agent._filter_relevant_cards("q", cards)
+
+        self.assertEqual(calls, [["A", "B", "C", "D"]])
+        self.assertEqual([hit.title for hit in kept], ["C", "D"])
+        self.assertEqual([hit.title for hit in rejected], ["A", "B"])
+
+    def test_match_keeps_later_cards_unchecked(self):
+        agent = Agent()
+        cards = [
+            tools.SearchHit(title=name, url=f"/{name}", snippet="", engine="study_cards")
+            for name in "ABCD"
+        ]
+
+        agent.check_cards_relevance = lambda message, hits: [
+            hit.title == "A" for hit in hits
+        ]
+
+        kept, rejected = agent._filter_relevant_cards("q", cards)
+
+        self.assertEqual([hit.title for hit in kept], ["A", "B", "C", "D"])
+        self.assertEqual(rejected, [])
+
+    def test_batch_parser_reads_indexed_results(self):
+        tool_call = {
+            "function": {
+                "arguments": json.dumps(
+                    {
+                        "results": [
+                            {"card": 1, "relevant": True},
+                            {"card": 2, "relevant": False},
+                        ]
+                    }
+                )
+            }
+        }
+        self.assertEqual(
+            Agent._batch_relevance_from_tool_call(tool_call, 2), [True, False]
+        )
+
+    def test_batch_parser_accepts_ordered_booleans(self):
+        tool_call = {"function": {"arguments": json.dumps({"results": [False, True]})}}
+        self.assertEqual(
+            Agent._batch_relevance_from_tool_call(tool_call, 2), [False, True]
+        )
+
+    def test_batch_text_fallback_reads_numbered_lines(self):
+        text = "Card 1: no\nCard 2: yes"
+        self.assertEqual(Agent._batch_relevance_from_text(text, 2), [False, True])
 
 
 @requires_server
@@ -359,11 +424,17 @@ class CardRelevanceModelTests(unittest.TestCase):
         agent = Agent()
         self.addCleanup(agent.close)
 
-        results = []
+        grouped: dict[str, list[tuple[str, bool]]] = {}
         for question, relative, expected in self.CASES:
-            card = self._card(relative)
-            actual = agent.check_card_relevance(question, card)
-            results.append((question, card.title, expected, actual))
+            grouped.setdefault(question, []).append((relative, expected))
+
+        results = []
+        for question, entries in grouped.items():
+            cards = [self._card(relative) for relative, _ in entries]
+            decisions = list(agent.check_cards_relevance(question, cards))
+            decisions.extend([None] * (len(cards) - len(decisions)))
+            for card, (_, expected), actual in zip(cards, entries, decisions):
+                results.append((question, card.title, expected, actual))
 
         correct = sum(1 for _, _, expected, actual in results if actual is expected)
         print(f"\ncard relevance: {correct}/{len(results)} correct")

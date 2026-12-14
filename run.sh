@@ -35,7 +35,7 @@ LLAMA_HOST="${LLAMA_SERVER_HOST:-127.0.0.1}"
 LLAMA_PORT="${LLAMA_SERVER_PORT:-5001}"
 LLAMA_URL="http://${LLAMA_HOST}:${LLAMA_PORT}"
 
-N_CTX="${N_CTX:-6144}"
+N_CTX="${N_CTX:-16384}"
 N_BATCH="${N_BATCH:-512}"
 DEFAULT_THREADS="$(( $(nproc 2>/dev/null || echo 4) / 2 ))"
 if [ "$DEFAULT_THREADS" -lt 1 ]; then
