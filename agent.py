@@ -252,7 +252,12 @@ SEARCH_KEYWORDS_TOOL = {
     },
 }
 
-KEYWORDS_SYSTEM = "List the key search terms in the question."
+KEYWORDS_SYSTEM = (
+    "List the key search terms in the question. "
+    # The chat template tells the model it may answer in prose instead of calling
+    # a tool; when that wins, the 192-token budget is spent without keywords.
+    "Reply by calling the function only. Never answer in prose."
+)
 
 SUMMARIES_SYSTEM = (
     "Summarize the source in a short summary. "
@@ -553,8 +558,11 @@ class Agent:
                 "temperature": 0.1,
                 "top_p": 0.9,
                 "repeat_penalty": 1.15,
-                "max_tokens": 192,
+                # Keyword extraction is a small structured output; thinking
+                # spends the whole budget and returns prose or nothing.
+                "max_tokens": 64,
                 "stream": False,
+                "chat_template_kwargs": {"enable_thinking": False, "terse": False},
             }
             response = requests.post(
                 f"{self.server_url}/v1/chat/completions",

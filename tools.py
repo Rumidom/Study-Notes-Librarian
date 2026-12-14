@@ -12,8 +12,8 @@ import requests
 from bs4 import BeautifulSoup
 
 USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0 Safari/537.36 StudyNotesLibrarian/1.0"
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15"
 )
 HTTP_TIMEOUT = float(os.getenv("HTTP_TIMEOUT", "10"))
 MAX_PAGE_CHARS = int(os.getenv("MAX_PAGE_CHARS", "4500"))
@@ -274,6 +274,8 @@ def _duckduckgo_html(query, limit) -> list[SearchHit]:
         timeout=HTTP_TIMEOUT,
     )
     response.raise_for_status()
+    if response.status_code == 202 or "anomaly" in response.text[:4096].lower():
+        raise RuntimeError("DuckDuckGo blocked the request (anti-bot challenge)")
     soup = BeautifulSoup(response.text, "html.parser")
     hits: list[SearchHit] = []
     for block in soup.select(".result"):
@@ -299,17 +301,40 @@ def _duckduckgo_html(query, limit) -> list[SearchHit]:
     return hits
 
 
+def _ddg_backends() -> list[str]:
+    """Backend names to try with ddgs; DuckDuckGo only.
+
+    ddgs 9 replaced the old ``html`` backend with per-engine backends and
+    silently maps unknown names to ``auto``.  ``auto`` shuffles every engine,
+    including startpage, whose timeout surfaced as a DuckDuckGo error.  Keep the
+    fallback on DuckDuckGo itself instead of pulling in other providers.
+    """
+    try:
+        from ddgs.engines import ENGINES
+    except Exception:
+        return []
+
+    return ["duckduckgo"] if "duckduckgo" in ENGINES["text"] else []
+
+
 def duckduckgo_search(query, limit=5) -> tuple[list[SearchHit], str | None]:
+    errors: list[str] = []
+
+    # The plain HTML endpoint is faster than ddgs and only touches DuckDuckGo,
+    # but DuckDuckGo challenges some clients by user agent.
+    try:
+        hits = _duckduckgo_html(query, limit)
+        if hits:
+            return hits, None
+    except Exception as exc:
+        errors.append(f"html: {str(exc)[:160]}")
+
     try:
         from ddgs import DDGS
     except ImportError:
-        try:
-            return _duckduckgo_html(query, limit), None
-        except Exception as exc:
-            return [], f"DuckDuckGo unavailable: {exc}"
+        return [], f"DuckDuckGo: {'; '.join(errors) or 'no results returned.'}"
 
-    errors: list[str] = []
-    for backend in ("html", "duckduckgo", "auto"):
+    for backend in _ddg_backends():
         try:
             with DDGS(timeout=HTTP_TIMEOUT) as ddgs:
                 rows = list(
@@ -334,16 +359,11 @@ def duckduckgo_search(query, limit=5) -> tuple[list[SearchHit], str | None]:
             if hits:
                 return hits, None
         except Exception as exc:
-            errors.append(f"{backend}: {exc}")
+            errors.append(f"{backend}: {str(exc)[:160]}")
 
-    try:
-        hits = _duckduckgo_html(query, limit)
-        if hits:
-            return hits, None
-    except Exception as exc:
-        errors.append(f"html fallback: {exc}")
-    detail = errors[0] if errors else "No results returned."
-    return [], f"DuckDuckGo: {detail}"
+    if errors:
+        return [], f"DuckDuckGo: {'; '.join(errors)}"
+    return [], "DuckDuckGo: no results returned."
 
 
 def brave_search(query, limit=5) -> tuple[list[SearchHit], str | None]:
