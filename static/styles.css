@@ -112,7 +112,7 @@ button {
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
-  border-radius: 13px;
+  border-radius: 8px;
   font-weight: 800;
   font-size: 18px;
   color: var(--on-accent);
@@ -253,7 +253,7 @@ button {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 14px;
   background: var(--panel);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.025);
   backdrop-filter: blur(18px);
@@ -306,14 +306,14 @@ button {
   gap: 4px;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: 8px;
   background: rgba(44, 36, 29, 0.45);
 }
 
 .panel-tab {
   padding: 6px 13px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
   font-family: var(--mono);
@@ -595,7 +595,7 @@ button {
 .ghost-btn {
   padding: 7px 11px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
   background: rgba(44, 36, 29, 0.5);
   color: var(--muted);
   font-size: 11.5px;
@@ -664,6 +664,10 @@ button {
   color: var(--on-accent);
   background: var(--accent-fill);
   box-shadow: 0 6px 18px rgba(232, 160, 74, 0.18);
+}
+
+.assistant-avatar {
+  border-radius: 8px;
 }
 
 .user-avatar {
@@ -890,7 +894,7 @@ button {
   height: 36px;
   flex: 0 0 auto;
   border: 0;
-  border-radius: 11px;
+  border-radius: 8px;
   background: var(--accent-fill);
   color: var(--on-accent);
   cursor: pointer;
@@ -898,10 +902,15 @@ button {
   transition: 160ms ease;
 }
 
-.send-btn:hover,
-.save-btn:hover {
+.send-btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 10px 24px rgba(232, 160, 74, 0.3);
+}
+
+.save-btn:hover {
+  color: #e8bc72;
+  border-color: rgba(232, 160, 74, 0.6);
+  background: rgba(232, 160, 74, 0.14);
 }
 
 .send-btn:disabled,
@@ -1026,8 +1035,8 @@ button {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 12px;
-  padding: 12px 0 16px;
+  margin: 12px -16px 0;
+  padding: 11px 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -1039,7 +1048,7 @@ button {
   min-height: 34px;
   padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: rgba(44, 36, 29, 0.5);
   color: var(--muted);
   font-size: 12.5px;
@@ -1048,9 +1057,37 @@ button {
   box-shadow: none;
 }
 
-.card-browser-foot .ghost-btn:hover,
+.card-browser-foot .save-btn {
+  border-color: rgba(200, 144, 66, 0.45);
+  background: rgba(200, 144, 66, 0.08);
+  color: #d4a45a;
+  font-weight: 700;
+}
+
+#cardsExportBtn {
+  border-color: var(--line);
+  background: rgba(44, 36, 29, 0.5);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.card-browser-foot .ghost-btn:hover {
+  transform: none;
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+  box-shadow: none;
+}
+
 .card-browser-foot .save-btn:hover {
   transform: none;
+  color: #e8bc72;
+  border-color: rgba(232, 160, 74, 0.6);
+  background: rgba(232, 160, 74, 0.14);
+  box-shadow: none;
+}
+
+#cardsExportBtn:hover {
   color: var(--text);
   border-color: var(--line-strong);
   background: var(--panel-2);
@@ -1829,14 +1866,13 @@ button {
 
 .save-btn {
   padding: 9px 16px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--accent-fill);
-  color: var(--on-accent);
+  border: 1px solid rgba(200, 144, 66, 0.45);
+  border-radius: 8px;
+  background: rgba(200, 144, 66, 0.08);
+  color: #d4a45a;
   font-weight: 700;
   font-size: 12.5px;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(232, 160, 74, 0.22);
   transition: 160ms ease;
 }
 
@@ -1899,7 +1935,7 @@ button {
   .brand-mark {
     width: 38px;
     height: 38px;
-    border-radius: 11px;
+    border-radius: 8px;
   }
 
   .brand p {
