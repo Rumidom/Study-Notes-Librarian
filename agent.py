@@ -899,14 +899,11 @@ class Agent:
 
         kept: list = []
         rejected: list = []
-        for position, (hit, relevant) in enumerate(zip(remaining, decisions)):
+        for hit, relevant in zip(remaining, decisions):
             if relevant is False:
                 rejected.append(hit)
-                continue
-
-            kept.append(hit)
-            kept.extend(remaining[position + 1 :])
-            break
+            else:
+                kept.append(hit)
 
         return kept, rejected
 

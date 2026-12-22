@@ -322,10 +322,10 @@ class CardRelevanceTests(unittest.TestCase):
         kept, rejected = agent._filter_relevant_cards("q", cards)
 
         self.assertEqual(calls, [["A", "B", "C", "D"]])
-        self.assertEqual([hit.title for hit in kept], ["C", "D"])
-        self.assertEqual([hit.title for hit in rejected], ["A", "B"])
+        self.assertEqual([hit.title for hit in kept], ["C"])
+        self.assertEqual([hit.title for hit in rejected], ["A", "B", "D"])
 
-    def test_match_keeps_later_cards_unchecked(self):
+    def test_only_cards_marked_relevant_are_kept(self):
         agent = Agent()
         cards = [
             tools.SearchHit(title=name, url=f"/{name}", snippet="", engine="study_cards")
@@ -333,13 +333,13 @@ class CardRelevanceTests(unittest.TestCase):
         ]
 
         agent.check_cards_relevance = lambda message, hits: [
-            hit.title == "A" for hit in hits
+            hit.title in {"A", "C"} for hit in hits
         ]
 
         kept, rejected = agent._filter_relevant_cards("q", cards)
 
-        self.assertEqual([hit.title for hit in kept], ["A", "B", "C", "D"])
-        self.assertEqual(rejected, [])
+        self.assertEqual([hit.title for hit in kept], ["A", "C"])
+        self.assertEqual([hit.title for hit in rejected], ["B", "D"])
 
     def test_batch_parser_reads_indexed_results(self):
         tool_call = {
