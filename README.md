@@ -41,7 +41,7 @@ Tests that need the model are skipped when the llama.cpp server is not reachable
 
 
 ## License
-Study-Notes-Librarian was made using GLM 4.6(Big Pickle) and is MIT licensed
+Study-Notes-Librarian was made using OpenCode (Big Pickle) and is MIT licensed
 
 ![alt text](https://raw.githubusercontent.com/Rumidom/Study-Notes-Librarian/c40c474e3b0353de8bfb45103c0958a9fdfd63b9/images/build-with-ai.svg)
 
